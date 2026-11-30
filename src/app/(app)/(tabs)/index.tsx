@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clubSpaceApi, type HomeRelation, type PublicHomeDto } from "@/api/endpoints/clubSpace";
 import { TABLE_ROLES } from "@/api/endpoints/tables";
 import { humanMessage } from "@/api/errors";
@@ -13,6 +13,7 @@ import { colors, radius, shadows, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { ActionItem } from "@/features/home/ActionCards";
 import { ClubHeader } from "@/features/home/ClubHeader";
+import { CoachChecklist } from "@/features/home/CoachChecklist";
 import { LicensedSearchCard } from "@/features/licensed-access/LicensedSearchCard";
 import { PushInvite } from "@/features/home/PushInvite";
 import { actionKey, isPending, sortActions } from "@/features/home/action-center-model";
@@ -47,6 +48,7 @@ function MemberHome() {
   const { query: center } = useActionCenter();
   const { answer, pending, error: answerError, clearError } = useAnswer();
   const [addingPerson, setAddingPerson] = useState(false);
+  const queryClient = useQueryClient();
   const home = useQuery({ queryKey: queryKeys.home(club.slug, as), queryFn: () => clubSpaceApi.home(club.slug, as), enabled: !!as });
   // Tables tenues cette saison (classement public) : bloc secondaire, une panne n'empêche pas l'accueil.
   const board = useQuery({ queryKey: queryKeys.tableLeaderboard(club.slug), queryFn: () => clubSpaceApi.tableLeaderboard(club.slug), staleTime: 10 * 60_000 });
@@ -63,6 +65,7 @@ function MemberHome() {
     void home.refetch();
     void center.refetch();
     void board.refetch();
+    void queryClient.invalidateQueries({ queryKey: queryKeys.coachChecklist(club.slug, as) });
   };
 
   const data = home.data;
@@ -113,6 +116,9 @@ function MemberHome() {
       ) : null}
 
       <PushInvite />
+
+      {/* Checklist hebdomadaire des coachs (demande du club, 2026-11-30). */}
+      <CoachChecklist clubSlug={club.slug} as={as} />
 
       {answerError ? <Banner tone="danger" message={answerError} /> : null}
       {center.data ? (
