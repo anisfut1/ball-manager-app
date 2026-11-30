@@ -32,6 +32,7 @@ export const queryKeys = {
   officialDerogations: (slug: string) => ["official-derogations", slug] as const,
   matchDerogations: (slug: string, matchId: string) => ["derogations", slug, "match", matchId] as const,
   home: (slug: string, as: string) => ["home", slug, as] as const,
+  coachChecklist: (slug: string, as: string) => ["coach-checklist", slug, as] as const,
   matches: (slug: string, period: string) => ["matches", slug, period] as const,
   tableLeaderboard: (slug: string) => ["table-leaderboard", slug] as const,
   standings: (slug: string) => ["standings", slug] as const,
