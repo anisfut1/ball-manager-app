@@ -5,8 +5,8 @@ import type { TextStyle } from "react-native";
  * (`allowFontScaling`), plafonné dans AppText pour ne pas casser les cartes.
  */
 export const typography = {
-  display: { fontSize: 28, lineHeight: 34, fontWeight: "600", letterSpacing: -0.3 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: "600" },
+  display: { fontSize: 34, lineHeight: 38, fontWeight: "600", letterSpacing: -0.8 },
+  title: { fontSize: 24, lineHeight: 28, fontWeight: "600", letterSpacing: -0.4 },
   headline: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
   body: { fontSize: 16, lineHeight: 22, fontWeight: "400" },
   bodyStrong: { fontSize: 16, lineHeight: 22, fontWeight: "600" },

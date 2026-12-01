@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
@@ -8,10 +8,11 @@ import { humanMessage } from "@/api/errors";
 import { queryKeys } from "@/api/queryKeys";
 import { AppText, CardSkeletons, EmptyState, ErrorState, Screen, SectionHeader } from "@/components/ui";
 import { colors, radius, shadows, spacing } from "@/design";
-import { useClubAccent } from "@/design/ClubTheme";
+import { Enter, PressableScale } from "@/components/motion";
+import { displayName } from "@/lib/display-name";
+import { FormStrip, SeasonBoard } from "@/features/results/SeasonBoard";
 import { ClubHeader } from "@/features/home/ClubHeader";
 import { MatchCard } from "@/features/matches/MatchCard";
-import { matchOutcome } from "@/features/matches/match-model";
 import { useClubInfo } from "@/features/matches/useClubInfo";
 import { StandingsTable } from "@/features/results/StandingsTable";
 import { buildResultGroups, clubStandingRow, ordinal, recordLabel, type ResultGroup } from "@/features/results/result-groups";
@@ -49,76 +50,75 @@ export default function ResultsScreen() {
           ))}
         </ScrollView>
       ) : null}
-      {group ? <GroupDetail group={group} club={club} /> : groups.map((g) => <GroupCard key={g.key} group={g} onPress={() => setSelected(g.key)} />)}
+      {group ? (
+        <GroupDetail group={group} club={club} />
+      ) : groups.length ? (
+        <>
+          <Enter>
+            <SeasonBoard groups={groups} />
+          </Enter>
+          <View style={styles.list}>
+            {groups.map((g, i) => (
+              <Enter key={g.key} index={i} style={i > 0 ? styles.divider : undefined}>
+                <GroupRow group={g} onPress={() => setSelected(g.key)} />
+              </Enter>
+            ))}
+          </View>
+        </>
+      ) : null}
     </Screen>
   );
 }
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  const accent = useClubAccent();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={[styles.chip, active ? { backgroundColor: accent.soft, borderColor: accent.accent } : null]}>
-      <AppText variant="callout" color={active ? accent.text : colors.muted} style={styles.chipText}>
+    <PressableScale accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} haptic style={[styles.chip, active ? styles.chipActive : null]}>
+      <AppText variant="callout" color={active ? colors.surfaceRaised : colors.muted} style={active ? styles.chipTextActive : undefined}>
         {label}
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 
-function GroupCard({ group, onPress }: { group: ResultGroup; onPress: () => void }) {
-  const accent = useClubAccent();
+/** Une équipe : nom, rang en grand chiffre, forme en cases, dernier score. */
+function GroupRow({ group, onPress }: { group: ResultGroup; onPress: () => void }) {
   const pool = group.standings[0] ?? null;
   const ours = pool ? clubStandingRow(pool) : null;
   const last = group.results[0] ?? null;
-  const outcome = last ? matchOutcome(last) : null;
   const ourScore = last ? (last.isHome === false ? last.scoreAway : last.scoreHome) : null;
   const theirScore = last ? (last.isHome === false ? last.scoreHome : last.scoreAway) : null;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View style={styles.cardHead}>
-        <View style={styles.flex}>
-          <AppText variant="headline">{group.label}</AppText>
-          {group.competitionName ? (
-            <AppText variant="meta" tone="muted" numberOfLines={1}>
-              {group.competitionName}
+    <PressableScale accessibilityRole="button" accessibilityLabel={`${group.label}, classement et résultats`} onPress={onPress} scaleTo={0.985} style={styles.row}>
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {group.label}
+        </AppText>
+        {group.competitionName ? (
+          <AppText variant="meta" tone="muted" numberOfLines={1}>
+            {group.competitionName}
+          </AppText>
+        ) : null}
+        <View style={styles.rowMeta}>
+          {group.results.length ? <FormStrip results={group.results} size={18} /> : <AppText variant="meta" tone="subtle">Pas encore de résultat</AppText>}
+          {last ? (
+            <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
+              {ourScore}–{theirScore} {last.isHome === false ? "à" : "contre"} {displayName(last.opponentName)}
             </AppText>
           ) : null}
         </View>
-        {ours?.position != null ? (
-          <View style={[styles.rank, { backgroundColor: accent.soft }]}>
-            <AppText variant="meta" color={accent.text} style={styles.bold}>
-              {ordinal(ours.position)}
-              {pool ? ` / ${pool.rows.length}` : ""}
-            </AppText>
-          </View>
+      </View>
+      <View style={styles.rank}>
+        <AppText variant="numeric" style={styles.rankNumber}>
+          {ours?.position != null ? ordinal(ours.position) : "–"}
+        </AppText>
+        {pool && ours?.position != null ? (
+          <AppText variant="meta" tone="subtle">
+            sur {pool.rows.length}
+          </AppText>
         ) : null}
       </View>
-      <AppText variant="meta" tone="muted">
-        {group.results.length ? recordLabel(group.record) : "Pas encore de résultat"}
-        {ours?.points != null ? ` · ${ours.points} pts` : ""}
-      </AppText>
-      {last ? (
-        <View style={styles.last}>
-          <View style={[styles.outcome, outcome === "win" ? styles.win : outcome === "loss" ? styles.loss : styles.draw]}>
-            <AppText variant="meta" style={styles.bold} color={outcome === "win" ? colors.success : outcome === "loss" ? colors.danger : colors.muted}>
-              {outcome === "win" ? "V" : outcome === "loss" ? "D" : "N"}
-            </AppText>
-          </View>
-          <AppText variant="callout" numberOfLines={1} style={styles.flex}>
-            {last.isHome === false ? "à" : "vs"} {last.opponentName ?? "?"}
-          </AppText>
-          <AppText variant="bodyStrong">
-            {ourScore} – {theirScore}
-          </AppText>
-        </View>
-      ) : null}
-      <View style={styles.more}>
-        <AppText variant="meta" color={accent.text} style={styles.bold}>
-          Classement et résultats
-        </AppText>
-        <Ionicons name="arrow-forward" size={14} color={accent.text} />
-      </View>
-    </Pressable>
+      <Ionicons name="chevron-forward" size={16} color={colors.subtle} />
+    </PressableScale>
   );
 }
 
@@ -138,18 +138,14 @@ function GroupDetail({ group, club }: { group: ResultGroup; club: ReturnType<typ
 const styles = StyleSheet.create({
   chipBar: { marginHorizontal: -spacing.gutter },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.gutter },
-  chip: { height: 40, justifyContent: "center", paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised },
-  chipText: { fontWeight: "600" },
-  card: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadows.card },
-  pressed: { opacity: 0.85 },
-  cardHead: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  chip: { height: 36, justifyContent: "center", paddingHorizontal: spacing.md, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised },
+  chipActive: { backgroundColor: colors.foreground, borderColor: colors.foreground },
+  chipTextActive: { fontWeight: "500" },
+  list: { backgroundColor: colors.surfaceRaised, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: "hidden", ...shadows.card },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  rowMeta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xs },
+  rank: { alignItems: "flex-end" },
+  rankNumber: { fontSize: 26, lineHeight: 30 },
   flex: { flex: 1 },
-  rank: { paddingHorizontal: spacing.sm + 2, paddingVertical: spacing.xs, borderRadius: radius.pill },
-  bold: { fontWeight: "600" },
-  last: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  outcome: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  win: { backgroundColor: colors.successSoft },
-  loss: { backgroundColor: colors.dangerSoft },
-  draw: { backgroundColor: colors.surfaceMuted },
-  more: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 });

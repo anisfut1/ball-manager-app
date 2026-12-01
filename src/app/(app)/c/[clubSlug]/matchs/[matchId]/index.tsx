@@ -1,3 +1,4 @@
+import { displayName } from "@/lib/display-name";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
@@ -49,7 +50,7 @@ export default function MatchScreen() {
   const [member, setMember] = useState<{ refetch: () => void } | null>(null);
   const m = details.data;
   const ours: ScoreboardTeam | null = m ? { name: clubSideLabel(m, info.name), logoName: info.name, logoUrl: info.logoUrl, isClub: true, accentColor: info.accentColor } : null;
-  const theirs: ScoreboardTeam | null = m ? { name: m.opponentName ?? "?", logoName: m.opponentName ?? "?", logoUrl: m.opponentLogoUrl, isClub: false } : null;
+  const theirs: ScoreboardTeam | null = m ? { name: displayName(m.opponentName) || "?", logoName: m.opponentName ?? "?", logoUrl: m.opponentLogoUrl, isClub: false } : null;
   const [home, away] = m && m.isHome === false ? [theirs, ours] : [ours, theirs];
 
   return (

@@ -1,3 +1,4 @@
+import { displayName } from "@/lib/display-name";
 import type { MatchListItem } from "@/api/endpoints/clubSpace";
 import { dayKey, formatLongDay, formatTime } from "@/lib/dates";
 
@@ -26,7 +27,7 @@ export function clubSideLabel(match: Pick<MatchListItem, "teamName" | "categoryL
 /** Ordre FFBB : domicile d'abord ; côté inconnu : le club d'abord. */
 export function matchSides(match: MatchListItem, club: { name: string; logoUrl: string | null }): [MatchSide, MatchSide] {
   const ours: MatchSide = { name: clubSideLabel(match, club.name), logoName: club.name, logoUrl: club.logoUrl, score: null, isClub: true };
-  const theirs: MatchSide = { name: match.opponentName ?? "Adversaire à confirmer", logoName: match.opponentName ?? "?", logoUrl: match.opponentLogoUrl, score: null, isClub: false };
+  const theirs: MatchSide = { name: displayName(match.opponentName) || "Adversaire à confirmer", logoName: match.opponentName ?? "?", logoUrl: match.opponentLogoUrl, score: null, isClub: false };
   const [home, away] = match.isHome === false ? [theirs, ours] : [ours, theirs];
   return [
     { ...home, score: match.scoreHome },
