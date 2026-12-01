@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { PressableScale } from "@/components/motion";
+import { displayName } from "@/lib/display-name";
 import { Ionicons } from "@expo/vector-icons";
 import type { MatchListItem } from "@/api/endpoints/clubSpace";
 import { AppText, Badge } from "@/components/ui";
@@ -28,7 +30,7 @@ export function MatchCard({ match, club, onPress }: { match: MatchListItem; club
   const label = `${home.name} contre ${away.name}${time ? ` à ${time}` : ""}${played ? `, score ${home.score} à ${away.score}` : ""}`;
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+    <PressableScale accessibilityRole="button" accessibilityLabel={label} disabled={!onPress} onPress={onPress} scaleTo={0.98} style={styles.card}>
       <View style={styles.top}>
         <AppText variant="eyebrow" tone="subtle" numberOfLines={1} style={styles.flex}>
           {competitionLine(match)}
@@ -65,14 +67,14 @@ export function MatchCard({ match, club, onPress }: { match: MatchListItem; club
           <View style={[styles.meta, styles.flex]}>
             <Ionicons name="location-outline" size={14} color={colors.subtle} />
             <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
-              {match.venueLabel}
+              {displayName(match.venueLabel)}
             </AppText>
           </View>
         ) : null}
         {status ? <Badge tone={status.tone} label={status.label} /> : null}
-        {played && outcome ? <Badge tone={outcome === "win" ? "success" : "neutral"} label={outcome === "win" ? "Victoire" : outcome === "loss" ? "Défaite" : "Nul"} /> : null}
+        {played && outcome ? <SheetBox outcome={outcome} /> : null}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -86,3 +88,29 @@ const styles = StyleSheet.create({
   meta: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   flex: { flex: 1 },
 });
+
+/** Case de feuille de marque (V, D ou N), comme sur le web. */
+export function SheetBox({ outcome, size = 22, dark = false }: { outcome: "win" | "loss" | "draw" | null; size?: number; dark?: boolean }) {
+  const word = outcome === "win" ? "Victoire" : outcome === "loss" ? "Défaite" : "Nul";
+  const tone = outcome === "win" ? colors.success : outcome === "loss" ? colors.danger : dark ? "#9A9A93" : colors.foreground;
+  const filled = dark && outcome === "win";
+  return (
+    <View
+      accessibilityLabel={word}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 4,
+        borderWidth: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        borderColor: outcome === "draw" || outcome === null ? (dark ? "#3A3A37" : colors.borderStrong) : tone,
+        backgroundColor: filled ? colors.success : dark ? "transparent" : colors.surfaceRaised,
+      }}
+    >
+      <AppText variant="meta" style={{ fontSize: size * 0.55, lineHeight: size * 0.7, fontWeight: "500", color: filled ? "#FFFFFF" : outcome === "loss" && dark ? "#F08A78" : tone }}>
+        {word[0]}
+      </AppText>
+    </View>
+  );
+}

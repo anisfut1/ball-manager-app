@@ -1,9 +1,13 @@
 import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { MatchDetailsDto } from "@/api/endpoints/teamLife";
-import { AppText, Badge } from "@/components/ui";
-import { colors, radius, shadows, spacing } from "@/design";
+import { AppText } from "@/components/ui";
+import { CountUp } from "@/components/motion";
+import { useClubAccent } from "@/design/ClubTheme";
+import { displayName } from "@/lib/display-name";
+import { radius, shadows, spacing } from "@/design";
 import { ClubBadge } from "@/features/onboarding/ClubBadge";
+import { SheetBox } from "../MatchCard";
 import { journeeLabel, MATCH_TZ, matchOutcome, matchStatusLabel } from "../match-model";
 import { formatLongDay, formatTime } from "@/lib/dates";
 
@@ -38,33 +42,44 @@ export function Scoreboard({ match, home, away }: { match: MatchDetailsDto; home
   const awayWon = played && (match.scoreAway ?? 0) > (match.scoreHome ?? 0);
   const time = match.matchDatetime ? formatTime(match.matchDatetime, MATCH_TZ) : null;
   const longDate = match.matchDatetime ? formatLongDay(match.matchDatetime, MATCH_TZ) : null;
+  const accent = useClubAccent();
   return (
     <View style={styles.card} accessibilityLabel="Tableau de marque">
       <View style={styles.top}>
-        <AppText variant="eyebrow" tone="subtle" numberOfLines={2} style={styles.flex}>
+        <AppText variant="eyebrow" numberOfLines={2} style={[styles.flex, styles.boardLabel]}>
           {[match.competitionName, journeeLabel(match.journee), match.numero ? `Rencontre n° ${match.numero}` : null].filter(Boolean).join(" · ") || "Rencontre"}
         </AppText>
       </View>
       <View style={styles.badges}>
-        {match.isHome !== null ? <Badge tone={match.isHome ? "info" : "neutral"} label={match.isHome ? "Domicile" : "Extérieur"} /> : null}
-        {status ? <Badge tone={status.tone} label={status.label} /> : null}
-        {played && outcome ? <Badge tone={outcome === "win" ? "success" : "neutral"} label={outcome === "win" ? "Victoire" : outcome === "loss" ? "Défaite" : "Nul"} /> : null}
+        {match.isHome !== null ? (
+          <AppText variant="meta" style={styles.boardLabel}>
+            {match.isHome ? "Domicile" : "Extérieur"}
+          </AppText>
+        ) : null}
+        {status ? (
+          <AppText variant="meta" style={{ color: status.tone === "danger" ? "#F08A78" : "#E8B46A" }}>
+            {status.label}
+          </AppText>
+        ) : null}
+        {played && outcome ? <SheetBox outcome={outcome} dark /> : null}
       </View>
       <View style={styles.main}>
         <TeamColumn team={home} sideLabel="Domicile" dim={awayWon} />
         <View style={styles.score}>
           {played ? (
-            <AppText variant="numeric" style={styles.big}>
-              <AppText variant="numeric" style={[styles.big, homeWon || !awayWon ? styles.boardInk : styles.boardDim]}>
-                {match.scoreHome}
-              </AppText>
+            <View style={styles.scores} accessibilityLabel={`${match.scoreHome} à ${match.scoreAway}`}>
+              <View style={styles.scoreCol}>
+                <CountUp value={match.scoreHome ?? 0} variant="numeric" style={[styles.big, homeWon || !awayWon ? styles.boardInk : styles.boardDim]} />
+                <View style={[styles.lead, { backgroundColor: homeWon ? accent.accent : "transparent" }]} />
+              </View>
               <AppText variant="numeric" style={[styles.dash, styles.boardLabel]}>
-                {" – "}
+                :
               </AppText>
-              <AppText variant="numeric" style={[styles.big, awayWon || !homeWon ? styles.boardInk : styles.boardDim]}>
-                {match.scoreAway}
-              </AppText>
-            </AppText>
+              <View style={styles.scoreCol}>
+                <CountUp value={match.scoreAway ?? 0} variant="numeric" style={[styles.big, awayWon || !homeWon ? styles.boardInk : styles.boardDim]} />
+                <View style={[styles.lead, { backgroundColor: awayWon ? accent.accent : "transparent" }]} />
+              </View>
+            </View>
           ) : (
             <AppText variant="numeric" style={[styles.big, styles.boardInk]}>
               {time ?? "--:--"}
@@ -78,23 +93,23 @@ export function Scoreboard({ match, home, away }: { match: MatchDetailsDto; home
       </View>
       <View style={styles.footer}>
         <View style={styles.meta}>
-          <Ionicons name="calendar-outline" size={15} color={colors.subtle} />
-          <AppText variant="meta" tone="muted">
+          <Ionicons name="calendar-outline" size={15} color="#A3A39C" />
+          <AppText variant="meta" style={styles.boardLabel}>
             {longDate ? longDate.charAt(0).toUpperCase() + longDate.slice(1) : "Date à confirmer"}
           </AppText>
         </View>
         {time ? (
           <View style={styles.meta}>
-            <Ionicons name="time-outline" size={15} color={colors.subtle} />
-            <AppText variant="meta" tone="muted">
+            <Ionicons name="time-outline" size={15} color="#A3A39C" />
+            <AppText variant="meta" style={styles.boardLabel}>
               {time}
             </AppText>
           </View>
         ) : null}
         <View style={styles.meta}>
-          <Ionicons name="location-outline" size={15} color={colors.subtle} />
-          <AppText variant="meta" tone="muted" numberOfLines={2} style={styles.flex}>
-            {match.venueLabel ?? "Lieu à confirmer"}
+          <Ionicons name="location-outline" size={15} color="#A3A39C" />
+          <AppText variant="meta" numberOfLines={2} style={[styles.flex, styles.boardLabel]}>
+            {displayName(match.venueLabel) || "Lieu à confirmer"}
           </AppText>
         </View>
       </View>
@@ -106,19 +121,22 @@ export function Scoreboard({ match, home, away }: { match: MatchDetailsDto; home
 const BOARD = "#18181A";
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surfaceRaised, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: "hidden", ...shadows.card },
+  card: { backgroundColor: BOARD, borderRadius: radius.lg, overflow: "hidden", ...shadows.card },
   top: { flexDirection: "row", paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  main: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xxl, marginTop: spacing.md, backgroundColor: BOARD },
+  badges: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  main: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xxl },
   boardInk: { color: "#FFFFFF" },
   boardDim: { color: "#8A8A84" },
   boardLabel: { color: "#A3A39C" },
   team: { flex: 1, alignItems: "center", gap: spacing.xs },
   center: { textAlign: "center" },
   score: { alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.xs },
-  big: { fontSize: 44, lineHeight: 50, fontWeight: "600" },
-  dash: { fontSize: 26 },
-  footer: { gap: spacing.xs, padding: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.surface },
+  big: { fontSize: 48, lineHeight: 54, fontWeight: "600" },
+  scores: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  scoreCol: { alignItems: "center", gap: spacing.xs },
+  lead: { width: 28, height: 4, borderRadius: 2 },
+  dash: { fontSize: 30, lineHeight: 50 },
+  footer: { gap: spacing.xs, padding: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.12)" },
   meta: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   flex: { flex: 1 },
 });

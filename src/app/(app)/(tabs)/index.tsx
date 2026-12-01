@@ -3,12 +3,12 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { clubSpaceApi, type HomeRelation, type PublicHomeDto } from "@/api/endpoints/clubSpace";
+import { clubSpaceApi, type HomeRelation, type MatchListItem, type PublicHomeDto } from "@/api/endpoints/clubSpace";
 import { TABLE_ROLES } from "@/api/endpoints/tables";
 import { humanMessage } from "@/api/errors";
 import { queryKeys } from "@/api/queryKeys";
 import { useSession } from "@/auth/SessionProvider";
-import { AppText, Badge, Banner, Button, Card, CardSkeletons, EmptyState, ErrorState, Screen, SectionHeader, Sheet } from "@/components/ui";
+import { AppText, Badge, Banner, Button, Card, CardSkeletons, EmptyState, ErrorState, ListRow, Screen, SectionHeader, Sheet } from "@/components/ui";
 import { colors, radius, shadows, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { ActionItem } from "@/features/home/ActionCards";
@@ -20,8 +20,11 @@ import { actionKey, isPending, sortActions } from "@/features/home/action-center
 import { buildAgenda, type AgendaItem } from "@/features/home/agenda";
 import { useActionCenter, useAnswer } from "@/features/home/useActionCenter";
 import { DayGroups } from "@/features/matches/DayGroups";
-import { MatchCard } from "@/features/matches/MatchCard";
-import { groupByDay, MATCH_TZ } from "@/features/matches/match-model";
+import { MatchCard, SheetBox } from "@/features/matches/MatchCard";
+import { MatchTicket } from "@/features/matches/MatchTicket";
+import { CountUp, Enter, PressableScale } from "@/components/motion";
+import { displayName } from "@/lib/display-name";
+import { groupByDay, MATCH_TZ, matchOutcome } from "@/features/matches/match-model";
 import { useClubInfo } from "@/features/matches/useClubInfo";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import { useCurrentClubState } from "@/club/CurrentClubProvider";
@@ -72,46 +75,57 @@ function MemberHome() {
   const coachTeams = data?.teams.filter((t) => t.relation === "COACH") ?? [];
   const playerTeams = data?.teams.filter((t) => t.relation === "PLAYER") ?? [];
   const myTeams = [...coachTeams.map((t) => ({ ...t, coach: true })), ...playerTeams.map((t) => ({ ...t, coach: false }))].filter((t, i, all) => all.findIndex((o) => o.id === t.id) === i);
+  const nowIso = new Date().toISOString();
+  const nextMatch = agenda.map((item) => (item.kind === "MATCH" ? item.entry.match : null)).find((m) => m && m.scoreHome === null && (m.matchDatetime ?? "") >= nowIso) ?? null;
+  const roleLine = [...playerTeams.map((t) => `joue en ${t.name}`), ...coachTeams.map((t) => `coach ${t.name}`), data?.roles.coordinator ? "coordinateur" : null, data?.roles.admin ? "admin" : null].filter(Boolean);
+  const shortcuts: { label: string; hint?: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }[] = data
+    ? [
+        ...myTeams.slice(1).map((t) => ({ label: `${t.coach ? "Fiche équipe" : "Mon équipe"} ${t.name}`, icon: "people-outline" as const, onPress: () => router.push(`${base}/equipes/${t.id}`) })),
+        ...(data.roles.coach || data.roles.admin ? [{ label: "Entraînements", hint: "Présences et séances", icon: "barbell-outline" as const, onPress: () => router.push(`${base}/entrainements`) }] : []),
+        ...(data.roles.coach ? [{ label: "Demander une dérogation", icon: "calendar-outline" as const, onPress: () => router.push(`${base}/derogations/nouvelle`) }] : []),
+        ...(data.roles.coach || data.roles.coordinator || data.roles.admin ? [{ label: "Dérogations", hint: "Suivi des demandes", icon: "time-outline" as const, onPress: () => router.push(`${base}/derogations`) }] : []),
+      ]
+    : [];
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
-      <ClubHeader title={data ? `Bonjour ${data.licencie.firstName}` : person ? `Bonjour ${person.firstName}` : "Accueil"} />
+      <ClubHeader title="Ta semaine au club" />
       {home.isPending ? <CardSkeletons count={3} /> : null}
       {home.error && !data ? <ErrorState title="Accueil indisponible" message={humanMessage(home.error)} onRetry={refresh} /> : null}
 
       {data ? (
         <>
           <AppText variant="callout" tone="muted">
-            {coachTeams.length ? "Ton agenda de coach et tes prochains rendez-vous au club." : "Ton équipe, tes prochains matchs et tes rendez-vous au club."}
+            <AppText variant="callout" style={styles.strong}>
+              {data.licencie.firstName} {data.licencie.lastName}
+            </AppText>
+            {roleLine.length ? `, ${roleLine.join(", ")}` : ""}
           </AppText>
-          <View style={styles.badges}>
-            {playerTeams.map((t) => (
-              <Chip key={`p-${t.id}`} icon="shirt-outline" label={`Joue en ${t.name}`} onPress={() => router.push(`${base}/equipes/${t.id}`)} />
-            ))}
-            {coachTeams.map((t) => (
-              <Chip key={`c-${t.id}`} icon="megaphone-outline" label={`Coach ${t.name}`} tone="info" onPress={() => router.push(`${base}/equipes/${t.id}`)} />
-            ))}
-            {data.roles.coordinator ? <Badge label="Coordinateur" /> : null}
-            {data.roles.admin ? <Badge label="Admin" /> : null}
-          </View>
-          <View style={styles.actions}>
-            {myTeams.map((t) => (
+          {nextMatch ? (
+            <Enter>
+              <MatchTicket match={nextMatch} club={club} onPress={() => router.push(`${base}/matchs/${nextMatch.id}`)} />
+            </Enter>
+          ) : null}
+          <View style={styles.actionsRow}>
+            {myTeams[0] ? (
               <Button
-                key={`team-${t.id}`}
-                label={`${t.coach ? "Fiche équipe" : "Mon équipe"} ${t.name}`}
+                label={`${myTeams[0].coach ? "Fiche équipe" : "Mon équipe"} ${myTeams[0].name}`}
                 icon={<Ionicons name="people" size={18} color={accent.ink} />}
-                onPress={() => router.push(`${base}/equipes/${t.id}`)}
-                fullWidth
+                onPress={() => router.push(`${base}/equipes/${myTeams[0].id}`)}
+                style={styles.flex}
               />
-            ))}
-            {data.roles.coach || data.roles.admin ? (
-              <Button label="Entraînements" variant="secondary" icon={<Ionicons name="barbell-outline" size={18} color={colors.foreground} />} onPress={() => router.push(`${base}/entrainements`)} fullWidth />
             ) : null}
-            {data.roles.coach ? (
-              <Button label="Demander une dérogation" variant="secondary" icon={<Ionicons name="calendar-outline" size={18} color={colors.foreground} />} onPress={() => router.push(`${base}/derogations/nouvelle`)} fullWidth />
-            ) : null}
-            {data.roles.coach || data.roles.coordinator || data.roles.admin ? <Button label="Dérogations" variant="ghost" onPress={() => router.push(`${base}/derogations`)} /> : null}
+            <Button label="Planning" variant="secondary" icon={<Ionicons name="calendar-outline" size={18} color={colors.foreground} />} onPress={() => router.push("/planning")} style={myTeams[0] ? undefined : styles.flex} />
           </View>
+          {shortcuts.length ? (
+            <Card padded={false} style={styles.list}>
+              {shortcuts.map((item, i) => (
+                <View key={item.label} style={[styles.shortcut, i > 0 && styles.divider]}>
+                  <ListRow title={item.label} subtitle={item.hint} leading={<Ionicons name={item.icon} size={18} color={colors.subtle} />} onPress={item.onPress} />
+                </View>
+              ))}
+            </Card>
+          ) : null}
         </>
       ) : null}
 
@@ -153,15 +167,16 @@ function MemberHome() {
           {data.recentResults.length === 0 ? (
             <EmptyState icon="trophy-outline" title="Pas encore de résultat" message="Les scores de tes équipes apparaissent ici dès leur publication." />
           ) : (
-            <DayGroups
-              groups={groupByDay(data.recentResults, (e) => e.match.matchDatetime)}
-              itemKey={(e) => e.match.id}
-              render={({ match }) => <MatchCard match={match} club={club} onPress={() => router.push(`${base}/matchs/${match.id}`)} />}
-            />
+            <Card padded={false} style={styles.list}>
+              {data.recentResults.map(({ match }, i) => (
+                <Enter key={match.id} index={i} style={i > 0 ? styles.divider : undefined}>
+                  <ResultRow match={match} club={club} onPress={() => router.push(`${base}/matchs/${match.id}`)} />
+                </Enter>
+              ))}
+            </Card>
           )}
 
           <SectionHeader title="Mon agenda" />
-          <Button label="Voir mon planning" size="lg" icon={<Ionicons name="calendar" size={20} color={accent.ink} />} onPress={() => router.push("/planning")} fullWidth />
           {agenda.length === 0 ? (
             <EmptyState
               icon="calendar-outline"
@@ -170,7 +185,7 @@ function MemberHome() {
             />
           ) : (
             <DayGroups
-              groups={groupByDay(agenda, (item) => item.at, club.timezone)}
+              groups={groupByDay(nextMatch ? agenda.filter((item) => !(item.kind === "MATCH" && item.entry.match.id === nextMatch.id)) : agenda, (item) => item.at, club.timezone)}
               itemKey={(item) => item.key}
               unit="rendez-vous"
               render={(item) => <AgendaEntry item={item} home={data} severalPeople={severalPeople} club={club} base={base} />}
@@ -193,39 +208,25 @@ function MemberHome() {
   );
 }
 
-function Chip({ icon, label, onPress, tone = "accent" }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; tone?: "accent" | "info" }) {
-  const accent = useClubAccent();
-  const fg = tone === "info" ? colors.info : accent.text;
-  const bg = tone === "info" ? colors.infoSoft : accent.soft;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, page de l'équipe`} onPress={onPress} style={({ pressed }) => [styles.chip, { backgroundColor: bg }, pressed && styles.pressed]}>
-      <Ionicons name={icon} size={14} color={fg} />
-      <AppText variant="meta" color={fg} style={styles.chipText}>
-        {label} →
-      </AppText>
-    </Pressable>
-  );
-}
-
 function TablesSummary({ home, tablesDone, onPress }: { home: PublicHomeDto; tablesDone: number | null; onPress: () => void }) {
   const accent = useClubAccent();
   const planned = home.tableDuties.length;
   return (
     <>
-      <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.tableCard, pressed && styles.pressed]}>
-        <View style={[styles.tableIcon, { backgroundColor: accent.soft }]}>
-          <Ionicons name="clipboard-outline" size={22} color={accent.text} />
-        </View>
+      <PressableScale accessibilityRole="button" accessibilityLabel={tablesDone === null ? "Tables de marque" : `${tablesDone} tables tenues cette saison`} onPress={onPress} style={styles.tableCard}>
         <View style={styles.flex}>
-          <AppText variant="bodyStrong">
-            {tablesDone === null ? "Tables de marque" : `${tablesDone} table${tablesDone > 1 ? "s" : ""} réalisée${tablesDone > 1 ? "s" : ""} cette saison`}
-          </AppText>
+          {tablesDone === null ? <AppText variant="numeric" style={styles.bigNumber}>–</AppText> : <CountUp value={tablesDone} variant="numeric" style={styles.bigNumber} />}
           <AppText variant="meta" tone="muted">
-            {planned ? `${planned} prévue${planned > 1 ? "s" : ""} · ` : ""}Touche pour te positionner sur un match.
+            table{(tablesDone ?? 0) > 1 ? "s" : ""} tenue{(tablesDone ?? 0) > 1 ? "s" : ""} cette saison
           </AppText>
         </View>
-        <Ionicons name="arrow-forward" size={20} color={accent.text} />
-      </Pressable>
+        <View style={styles.tableCta}>
+          <AppText variant="meta" style={{ color: accent.text }}>
+            {planned ? `${planned} prévue${planned > 1 ? "s" : ""}` : "Se positionner"}
+          </AppText>
+          <Ionicons name="arrow-forward" size={16} color={accent.text} />
+        </View>
+      </PressableScale>
       {home.tableDuties.map((d) => (
         <Card key={`${d.matchId}-${d.role}`} style={styles.duty}>
           <View style={styles.dutyIcon}>
@@ -234,7 +235,7 @@ function TablesSummary({ home, tablesDone, onPress }: { home: PublicHomeDto; tab
           <View style={styles.flex}>
             <AppText variant="bodyStrong">{TABLE_ROLES.find((r) => r.role === d.role)?.label ?? d.role}</AppText>
             <AppText variant="meta" tone="muted" numberOfLines={1}>
-              {[d.matchDatetime ? `${formatShortDay(d.matchDatetime, MATCH_TZ)} · ${formatTime(d.matchDatetime, MATCH_TZ)}` : "Date à confirmer", d.teamName, d.opponentName ? `vs ${d.opponentName}` : null].filter(Boolean).join(" · ")}
+              {[d.matchDatetime ? `${formatShortDay(d.matchDatetime, MATCH_TZ)} · ${formatTime(d.matchDatetime, MATCH_TZ)}` : "Date à confirmer", d.teamName, d.opponentName ? `contre ${displayName(d.opponentName)}` : null].filter(Boolean).join(" · ")}
             </AppText>
           </View>
         </Card>
@@ -290,15 +291,45 @@ function AgendaEntry({ item, home, severalPeople, club, base }: { item: AgendaIt
   );
 }
 
+/** Une ligne de résultat : case V/D, équipe, adversaire, score du club d'abord. */
+function ResultRow({ match, club, onPress }: { match: MatchListItem; club: { name: string }; onPress: () => void }) {
+  const outcome = matchOutcome(match);
+  const ours = match.isHome === false ? match.scoreAway : match.scoreHome;
+  const theirs = match.isHome === false ? match.scoreHome : match.scoreAway;
+  return (
+    <PressableScale accessibilityRole="button" accessibilityLabel={`${match.teamName ?? club.name} ${ours} à ${theirs} contre ${displayName(match.opponentName)}`} onPress={onPress} scaleTo={0.985} style={styles.resultRow}>
+      <SheetBox outcome={outcome} />
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {match.teamName ?? club.name}
+        </AppText>
+        <AppText variant="meta" tone="muted" numberOfLines={1}>
+          {match.isHome === false ? "à " : "contre "}
+          {displayName(match.opponentName)}
+        </AppText>
+      </View>
+      <AppText variant="numeric">
+        {ours}–{theirs}
+      </AppText>
+    </PressableScale>
+  );
+}
+
 const styles = StyleSheet.create({
+  strong: { color: colors.foreground, fontWeight: "500" },
+  actionsRow: { flexDirection: "row", gap: spacing.sm },
+  list: { overflow: "hidden" },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  shortcut: { paddingHorizontal: spacing.lg },
+  resultRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  bigNumber: { fontSize: 44, lineHeight: 48 },
+  tableCta: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   start: { alignSelf: "flex-start" },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   actions: { gap: spacing.sm },
-  chip: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2, borderRadius: radius.pill },
-  chipText: { fontWeight: "600" },
   pressed: { opacity: 0.85 },
   flex: { flex: 1 },
-  tableCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadows.card },
+  tableCard: { flexDirection: "row", alignItems: "flex-end", gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadows.card },
   tableIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   duty: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md, padding: spacing.md },
   dutyIcon: { width: 32, height: 32, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: colors.successSoft },

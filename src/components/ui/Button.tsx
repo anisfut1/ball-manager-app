@@ -1,5 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import * as Haptics from "expo-haptics";
+import { ActivityIndicator, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { PressableScale } from "@/components/motion/PressableScale";
 import type { ReactNode } from "react";
 import { colors, radius, spacing, TOUCH_TARGET } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
@@ -27,22 +27,14 @@ export function Button({ label, variant = "primary", size = "md", icon, loading 
     danger: { bg: colors.dangerSoft, fg: colors.danger, border: "transparent" },
   }[variant];
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!inactive, busy: loading }}
       disabled={inactive}
-      onPress={(e) => {
-        void Haptics.selectionAsync().catch(() => undefined);
-        onPress?.(e);
-      }}
-      style={({ pressed }) => [
-        styles.base,
-        size === "lg" && styles.large,
-        fullWidth && styles.full,
-        { backgroundColor: palette.bg, borderColor: palette.border, opacity: inactive ? 0.55 : pressed ? 0.82 : 1 },
-        style,
-      ]}
+      haptic
+      onPress={onPress}
+      style={[styles.base, size === "lg" && styles.large, fullWidth && styles.full, { backgroundColor: palette.bg, borderColor: palette.border, opacity: inactive ? 0.55 : 1 }, style]}
       {...props}
     >
       {loading ? (
@@ -55,7 +47,7 @@ export function Button({ label, variant = "primary", size = "md", icon, loading 
           </AppText>
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
