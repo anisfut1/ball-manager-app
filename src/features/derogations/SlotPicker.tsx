@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: "600" },
   days: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   day: { width: "22.5%", height: 72, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised, ...shadows.card },
-  dayTop: { fontWeight: "600", letterSpacing: 0.8, fontSize: 10.5 },
+  dayTop: { fontWeight: "600", fontSize: 11 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   swatch: { width: 20, height: 12, borderRadius: 4 },

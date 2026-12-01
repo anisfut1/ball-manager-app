@@ -1,29 +1,29 @@
 /**
- * Tokens Ball Manager (mobile) — même langage que ball-manager-web
- * (src/app/globals.css) : fond ivoire froid, texte graphite, filets fins,
- * profondeur discrète. Light mode uniquement en V1.
+ * Tokens Ball Manager (mobile), même langage que ball-manager-web
+ * (src/app/globals.css) : direction « la feuille de match ». Fond blanc
+ * craie, encre, filets fins, pas de halo. Light mode uniquement en V1.
  */
 export const colors = {
-  background: "#F4F3EF",
-  surface: "#FBFAF8",
+  background: "#F5F5F3",
+  surface: "#F5F5F3",
   surfaceRaised: "#FFFFFF",
-  surfaceMuted: "#ECEAE4",
-  surfaceSunken: "#E9E7E0",
-  foreground: "#17171A",
-  muted: "#5E5D57",
-  subtle: "#807E76",
-  border: "rgba(23,23,26,0.08)",
-  borderStrong: "rgba(23,23,26,0.14)",
+  surfaceMuted: "#EEEEEB",
+  surfaceSunken: "#E8E8E4",
+  foreground: "#18181A",
+  muted: "#56564F",
+  subtle: "#6E6E67",
+  border: "rgba(24,24,26,0.08)",
+  borderStrong: "rgba(24,24,26,0.14)",
   hairlineHighlight: "rgba(255,255,255,0.9)",
-  success: "#0F7A4F",
+  success: "#16794A",
   successSoft: "#E7F2EC",
-  warning: "#A15C07",
+  warning: "#9A5A0A",
   warningSoft: "#F6EEE3",
   danger: "#C2331F",
   dangerSoft: "#F9EAE7",
-  info: "#2563A8",
+  info: "#2C5F93",
   infoSoft: "#E9EFF6",
-  overlay: "rgba(23,23,26,0.32)",
+  overlay: "rgba(24,24,26,0.32)",
 } as const;
 
 export type ColorToken = keyof typeof colors;

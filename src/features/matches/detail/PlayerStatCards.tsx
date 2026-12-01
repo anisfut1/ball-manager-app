@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   monogram: { position: "absolute", top: "18%", alignSelf: "center" },
   shade: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(0,0,0,0.35)" },
   highlightText: { padding: spacing.sm, gap: 1 },
-  upper: { textTransform: "uppercase", fontSize: 10 },
+  upper: { fontSize: 11 },
   list: { borderRadius: radius.lg, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: "hidden", ...shadows.card },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2, minHeight: 64 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -189,5 +189,5 @@ const styles = StyleSheet.create({
   th: { backgroundColor: colors.surface },
   nameCol: { width: 170 },
   numCol: { width: 54, textAlign: "right", fontVariant: ["tabular-nums"] },
-  bold: { fontWeight: "700" },
+  bold: { fontWeight: "600" },
 });

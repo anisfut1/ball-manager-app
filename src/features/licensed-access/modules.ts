@@ -15,13 +15,13 @@ export interface LicensedAccessModule {
 }
 
 export const licensedAccessModules: Record<LicensedAccessModuleId, LicensedAccessModule> = {
-  home: { title: "Mon espace", description: "Ton équipe, tes prochains matchs et tes tables de marque au même endroit.", icon: "home-outline" },
-  team: { title: "Mon équipe", description: "Le prochain match, les entraînements et l'effectif de ton équipe.", icon: "shirt-outline" },
-  planning: { title: "Planning", description: "Les matchs et entraînements de ton équipe — ou de tes enfants — semaine par semaine.", icon: "calendar-outline" },
-  tables: { title: "Tables de marque", description: "Positionne-toi sur les rencontres à domicile et retrouve tes affectations.", icon: "clipboard-outline" },
+  home: { title: "Ton espace licencié", description: "Tes matchs, tes entraînements et tes tables de marque, pour toi ou tes enfants", icon: "home-outline" },
+  team: { title: "Mon équipe", description: "Le prochain match, les entraînements et l'effectif de ton équipe", icon: "shirt-outline" },
+  planning: { title: "Planning", description: "Les matchs et entraînements de ton équipe ou de tes enfants, semaine par semaine", icon: "calendar-outline" },
+  tables: { title: "Tables de marque", description: "Positionne-toi sur les matchs à domicile et retrouve tes affectations", icon: "clipboard-outline" },
   derogations: {
     title: "Dérogations",
-    description: "Consulte et suis les demandes de dérogation liées aux rencontres de tes équipes.",
+    description: "Suis les demandes de dérogation des matchs de tes équipes",
     icon: "swap-horizontal-outline",
     audience: "Coachs, coordinateur et administrateurs",
   },

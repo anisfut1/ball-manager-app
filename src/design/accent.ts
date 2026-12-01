@@ -3,10 +3,10 @@
  * Même règle que ball-manager-web (src/lib/ui/accent.ts) : la couleur reste
  * celle du club, le texte est assombri jusqu'à un contraste ≥ 4.5:1.
  */
-export const FALLBACK_ACCENT = "#2F5BFF";
+export const FALLBACK_ACCENT = "#B8460F";
 
-const DARKEST_LIGHT_SURFACE = "#ECEAE4";
-const INK_DARK = "#17171A";
+const DARKEST_LIGHT_SURFACE = "#EEEEEB";
+const INK_DARK = "#18181A";
 const INK_LIGHT = "#FFFFFF";
 
 type Rgb = [number, number, number];

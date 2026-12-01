@@ -61,7 +61,7 @@ export function Button({ label, variant = "primary", size = "md", icon, loading 
 
 const styles = StyleSheet.create({
   base: { minHeight: TOUCH_TARGET, paddingHorizontal: spacing.lg, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
-  large: { minHeight: 52, borderRadius: radius.lg },
+  large: { minHeight: 48 },
   full: { alignSelf: "stretch" },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 });

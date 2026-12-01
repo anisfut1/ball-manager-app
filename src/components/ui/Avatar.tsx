@@ -24,5 +24,5 @@ export function Avatar({ firstName, lastName, photoUrl, size = 36 }: { firstName
 const styles = StyleSheet.create({
   base: { backgroundColor: colors.surfaceMuted },
   fallback: { alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  letters: { fontWeight: "700" },
+  letters: { fontWeight: "600" },
 });
