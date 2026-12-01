@@ -33,7 +33,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: accent.text,
         tabBarInactiveTintColor: colors.subtle,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontSize: 10, fontWeight: "600" },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Accueil", tabBarIcon: icon("home-outline", "home") }} />

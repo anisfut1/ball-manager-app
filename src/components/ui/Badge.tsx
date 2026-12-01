@@ -24,6 +24,6 @@ export function Badge({ label, tone = "neutral" }: { label: string; tone?: Badge
 }
 
 const styles = StyleSheet.create({
-  badge: { alignSelf: "flex-start", paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radius.pill },
-  text: { fontWeight: "600" },
+  badge: { alignSelf: "flex-start", paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radius.sm },
+  text: { fontWeight: "500" },
 });

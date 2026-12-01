@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
   flex: { flex: 1 },
   rank: { paddingHorizontal: spacing.sm + 2, paddingVertical: spacing.xs, borderRadius: radius.pill },
-  bold: { fontWeight: "700" },
+  bold: { fontWeight: "600" },
   last: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   outcome: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   win: { backgroundColor: colors.successSoft },

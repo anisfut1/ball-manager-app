@@ -18,11 +18,11 @@ export interface ScoreboardTeam {
 function TeamColumn({ team, sideLabel, dim }: { team: ScoreboardTeam; sideLabel: string; dim: boolean }) {
   return (
     <View style={styles.team}>
-      <ClubBadge name={team.logoName} logoUrl={team.logoUrl} accentColor={team.isClub ? team.accentColor : "#807E76"} size={56} />
-      <AppText variant="eyebrow" tone="subtle">
+      <ClubBadge name={team.logoName} logoUrl={team.logoUrl} accentColor={team.isClub ? team.accentColor : "#6E6E67"} size={56} />
+      <AppText variant="eyebrow" style={styles.boardLabel}>
         {sideLabel}
       </AppText>
-      <AppText variant="bodyStrong" tone={dim ? "muted" : "default"} numberOfLines={3} style={styles.center}>
+      <AppText variant="bodyStrong" numberOfLines={3} style={[styles.center, dim ? styles.boardDim : styles.boardInk]}>
         {team.name}
       </AppText>
     </View>
@@ -55,23 +55,23 @@ export function Scoreboard({ match, home, away }: { match: MatchDetailsDto; home
         <View style={styles.score}>
           {played ? (
             <AppText variant="numeric" style={styles.big}>
-              <AppText variant="numeric" style={styles.big} tone={homeWon || !awayWon ? "default" : "muted"}>
+              <AppText variant="numeric" style={[styles.big, homeWon || !awayWon ? styles.boardInk : styles.boardDim]}>
                 {match.scoreHome}
               </AppText>
-              <AppText variant="numeric" style={styles.dash} tone="subtle">
+              <AppText variant="numeric" style={[styles.dash, styles.boardLabel]}>
                 {" – "}
               </AppText>
-              <AppText variant="numeric" style={styles.big} tone={awayWon || !homeWon ? "default" : "muted"}>
+              <AppText variant="numeric" style={[styles.big, awayWon || !homeWon ? styles.boardInk : styles.boardDim]}>
                 {match.scoreAway}
               </AppText>
             </AppText>
           ) : (
-            <AppText variant="numeric" style={styles.big}>
+            <AppText variant="numeric" style={[styles.big, styles.boardInk]}>
               {time ?? "--:--"}
             </AppText>
           )}
-          <AppText variant="eyebrow" tone="subtle">
-            {played ? "Score final" : time ? "Coup d'envoi" : "Horaire à confirmer"}
+          <AppText variant="eyebrow" style={styles.boardLabel}>
+            {played ? "Score final" : time ? "Heure du match" : "Horaire à confirmer"}
           </AppText>
         </View>
         <TeamColumn team={away} sideLabel="Extérieur" dim={homeWon} />
@@ -102,15 +102,21 @@ export function Scoreboard({ match, home, away }: { match: MatchDetailsDto; home
   );
 }
 
+/** Le tableau d'affichage : panneau sombre, comme dans une salle. */
+const BOARD = "#18181A";
+
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surfaceRaised, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: "hidden", ...shadows.card },
   top: { flexDirection: "row", paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  main: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xxl },
+  main: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xxl, marginTop: spacing.md, backgroundColor: BOARD },
+  boardInk: { color: "#FFFFFF" },
+  boardDim: { color: "#8A8A84" },
+  boardLabel: { color: "#A3A39C" },
   team: { flex: 1, alignItems: "center", gap: spacing.xs },
   center: { textAlign: "center" },
   score: { alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.xs },
-  big: { fontSize: 38, lineHeight: 44, fontWeight: "600" },
+  big: { fontSize: 44, lineHeight: 50, fontWeight: "600" },
   dash: { fontSize: 26 },
   footer: { gap: spacing.xs, padding: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.surface },
   meta: { flexDirection: "row", alignItems: "center", gap: spacing.sm },

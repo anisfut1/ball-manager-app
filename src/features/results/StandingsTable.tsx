@@ -41,7 +41,7 @@ export function StandingsTable({ pool, clubLogoUrl }: { pool: PoolStandingsDto; 
       </View>
       {pool.rows.map((row, i) => (
         <View key={`${row.teamName}-${i}`} style={[styles.row, i > 0 && styles.sep, row.isClub && { backgroundColor: accent.soft }]}>
-          <AppText variant="callout" style={[styles.pos, row.isClub && { color: accent.text, fontWeight: "700" }]}>
+          <AppText variant="callout" style={[styles.pos, row.isClub && { color: accent.text, fontWeight: "600" }]}>
             {row.outOfRanking ? "HC" : n(row.position)}
           </AppText>
           <View style={[styles.flex, styles.team]}>

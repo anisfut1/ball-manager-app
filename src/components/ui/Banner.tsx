@@ -42,6 +42,6 @@ const styles = StyleSheet.create({
   box: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", padding: spacing.md, borderRadius: radius.md },
   body: { flex: 1, gap: spacing.xs },
   action: { alignSelf: "flex-start", minHeight: TOUCH_TARGET / 2, justifyContent: "center" },
-  actionLabel: { fontWeight: "700", textDecorationLine: "underline" },
+  actionLabel: { fontWeight: "600", textDecorationLine: "underline" },
   close: { width: TOUCH_TARGET / 2, height: TOUCH_TARGET / 2, alignItems: "center", justifyContent: "center" },
 });
