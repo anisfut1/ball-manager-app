@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
 /** Case de feuille de marque (V, D ou N), comme sur le web. */
 export function SheetBox({ outcome, size = 22, dark = false }: { outcome: "win" | "loss" | "draw" | null; size?: number; dark?: boolean }) {
   const word = outcome === "win" ? "Victoire" : outcome === "loss" ? "Défaite" : "Nul";
-  const tone = outcome === "win" ? colors.success : outcome === "loss" ? colors.danger : dark ? "#9A9A93" : colors.foreground;
+  const tone = outcome === "win" ? colors.success : outcome === "loss" ? colors.danger : dark ? colors.nightMuted : colors.foreground;
   const filled = dark && outcome === "win";
   return (
     <View
@@ -104,7 +104,7 @@ export function SheetBox({ outcome, size = 22, dark = false }: { outcome: "win" 
         borderWidth: 1,
         alignItems: "center",
         justifyContent: "center",
-        borderColor: outcome === "draw" || outcome === null ? (dark ? "#3A3A37" : colors.borderStrong) : tone,
+        borderColor: outcome === "draw" || outcome === null ? (dark ? colors.nightLine : colors.borderStrong) : tone,
         backgroundColor: filled ? colors.success : dark ? "transparent" : colors.surfaceRaised,
       }}
     >

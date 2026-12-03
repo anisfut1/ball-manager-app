@@ -134,7 +134,7 @@ function Row({ entry, first, onPress }: { entry: Entry; first: boolean; onPress:
 }
 
 const styles = StyleSheet.create({
-  podiumCard: { backgroundColor: "#141414", borderRadius: radius.xl, overflow: "hidden", paddingTop: spacing.xl, paddingBottom: spacing.xl, paddingHorizontal: spacing.sm, ...shadows.raised },
+  podiumCard: { backgroundColor: colors.night, borderRadius: radius.xl, overflow: "hidden", paddingTop: spacing.xl, paddingBottom: spacing.xl, paddingHorizontal: spacing.sm, ...shadows.raised },
   glow: { position: "absolute", width: 360, height: 260, borderRadius: 180, top: -170, alignSelf: "center", opacity: 0.5 },
   total: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, marginBottom: spacing.xl },
   podium: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center" },

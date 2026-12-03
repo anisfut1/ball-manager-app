@@ -2,15 +2,11 @@ import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { MatchListItem } from "@/api/endpoints/clubSpace";
 import { AppText } from "@/components/ui";
-import { PressableScale } from "@/components/motion";
+import { Countdown, PressableScale } from "@/components/motion";
 import { colors, radius, spacing } from "@/design";
-import { useClubAccent } from "@/design/ClubTheme";
 import { displayName } from "@/lib/display-name";
 import { ClubBadge } from "@/features/onboarding/ClubBadge";
 import { clubSideLabel, competitionLine, MATCH_TZ } from "./match-model";
-
-const NOTCH = 10;
-const STUB = 96;
 
 function parts(iso: string | null) {
   if (!iso) return null;
@@ -31,85 +27,78 @@ export function countdownLabel(iso: string | null, now: Date = new Date()): stri
 }
 
 /**
- * Le billet du prochain match (comme sur le web) : talon à la couleur du
- * club avec le jour et l'heure, perforation, adversaire en clair.
+ * Le prochain match, en bloc nuit (comme sur le web) : les deux équipes face à
+ * face, l'heure au centre comme sur le tableau de la salle, le compte à
+ * rebours en dessous. Un seul par écran.
  */
 export function MatchTicket({ match, club, onPress, eyebrow = "Prochain match" }: { match: MatchListItem; club: { name: string; logoUrl: string | null; accentColor?: string | null }; onPress?: () => void; eyebrow?: string }) {
-  const accent = useClubAccent();
   const p = parts(match.matchDatetime);
   const ours = clubSideLabel(match, club.name);
   const theirs = displayName(match.opponentName) || "Adversaire à confirmer";
   const when = countdownLabel(match.matchDatetime);
+  const home = match.isHome !== false;
+  const us = { key: "us", name: ours, logoName: club.name, logoUrl: club.logoUrl, accentColor: club.accentColor ?? null, ours: true };
+  const them = { key: "them", name: theirs, logoName: match.opponentName ?? "?", logoUrl: match.opponentLogoUrl, accentColor: colors.nightDim, ours: false };
+  // Comme sur la feuille de match : l'équipe qui reçoit à gauche.
+  const [left, right] = home ? [us, them] : [them, us];
+  const side = (team: typeof us) => (
+    <View style={styles.side}>
+      <ClubBadge name={team.logoName} logoUrl={team.logoUrl} accentColor={team.accentColor} size={52} />
+      <AppText variant="headline" numberOfLines={2} color={team.ours ? "#FFFFFF" : colors.nightMuted} style={styles.teamName}>
+        {team.name}
+      </AppText>
+    </View>
+  );
   return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={`${eyebrow} : ${ours} contre ${theirs}${p ? `, ${p.weekday} ${p.day} ${p.month} à ${p.time}` : ""}`} onPress={onPress} disabled={!onPress} haptic scaleTo={0.98} style={styles.ticket}>
-      <View style={styles.main}>
-        <AppText variant="meta" tone="muted">
+    <PressableScale accessibilityRole="button" accessibilityLabel={`${eyebrow} : ${ours} contre ${theirs}${p ? `, ${p.weekday} ${p.day} ${p.month} à ${p.time}` : ""}`} onPress={onPress} disabled={!onPress} haptic scaleTo={0.97} style={styles.board}>
+      <View style={styles.top}>
+        <AppText variant="meta" color={colors.nightMuted} numberOfLines={1} style={styles.flex}>
           <AppText variant="meta" style={styles.strong}>
             {eyebrow}
           </AppText>
           {when ? ` · ${when}` : ""}
         </AppText>
-        <View style={styles.team}>
-          <ClubBadge name={club.name} logoUrl={club.logoUrl} accentColor={club.accentColor} size={32} />
-          <AppText variant="title" numberOfLines={1} style={styles.flex}>
-            {ours}
-          </AppText>
-        </View>
-        <View style={styles.team}>
-          <ClubBadge name={match.opponentName ?? "?"} logoUrl={match.opponentLogoUrl} accentColor="#6E6E67" size={32} />
-          <AppText variant="bodyStrong" tone="muted" numberOfLines={2} style={styles.flex}>
-            {match.isHome === false ? "à " : "contre "}
-            {theirs}
-          </AppText>
-        </View>
-        <View style={styles.meta}>
-          <Ionicons name="location-outline" size={14} color={colors.subtle} />
-          <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
-            {displayName(match.venueLabel) || "Salle à confirmer"}
-          </AppText>
-        </View>
-        <AppText variant="meta" tone="subtle" numberOfLines={1}>
-          {competitionLine(match)}
+        <AppText variant="meta" color={colors.nightMuted} style={styles.cap}>
+          {p ? `${p.weekday} ${p.day} ${p.month}` : "Date à fixer"}
         </AppText>
       </View>
-      <View style={[styles.stub, { backgroundColor: accent.accent }]}>
-        <View style={styles.perforation}>
-          {Array.from({ length: 9 }, (_, i) => (
-            <View key={i} style={styles.dot} />
-          ))}
+      <View style={styles.duel}>
+        {side(left)}
+        <View style={styles.clock}>
+          <AppText variant="numeric" tone="inverse" style={styles.time}>
+            {p?.time ?? "--:--"}
+          </AppText>
+          <AppText variant="meta" color={colors.nightMuted}>
+            {home ? "Domicile" : "Extérieur"}
+          </AppText>
         </View>
-        <AppText variant="meta" color={accent.ink} style={styles.cap}>
-          {p?.weekday ?? "Date"}
-        </AppText>
-        <AppText variant="numeric" color={accent.ink} style={styles.day}>
-          {p?.day ?? "--"}
-        </AppText>
-        <AppText variant="meta" color={accent.ink} style={styles.cap}>
-          {p?.month ?? "à fixer"}
-        </AppText>
-        <AppText variant="numeric" color={accent.ink} style={styles.time}>
-          {p?.time ?? "--:--"}
+        {side(right)}
+      </View>
+      <View style={styles.meta}>
+        <Ionicons name="location-outline" size={14} color={colors.nightMuted} />
+        <AppText variant="meta" color={colors.nightMuted} numberOfLines={1}>
+          {displayName(match.venueLabel) || "Salle à confirmer"}
         </AppText>
       </View>
-      {/* Encoches de la perforation, de la couleur du fond */}
-      <View style={[styles.notch, { top: -NOTCH }]} />
-      <View style={[styles.notch, { bottom: -NOTCH }]} />
+      {match.matchDatetime ? <Countdown to={match.matchDatetime} /> : null}
+      <AppText variant="meta" color={colors.nightDim} numberOfLines={1} style={styles.center}>
+        {competitionLine(match)}
+      </AppText>
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  ticket: { flexDirection: "row", borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  main: { flex: 1, padding: spacing.lg, gap: spacing.sm },
-  strong: { color: colors.foreground, fontWeight: "500" },
-  team: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  meta: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.xs },
+  board: { borderRadius: radius.xl, backgroundColor: colors.night, padding: spacing.lg, gap: spacing.md },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  strong: { color: "#FFFFFF", fontWeight: "600" },
+  cap: { textTransform: "capitalize" },
   flex: { flex: 1 },
-  stub: { width: STUB, alignItems: "center", justifyContent: "center", paddingVertical: spacing.lg, gap: 2 },
-  perforation: { position: "absolute", left: 0, top: NOTCH + 6, bottom: NOTCH + 6, justifyContent: "space-between" },
-  dot: { width: 2, height: 5, borderRadius: 1, backgroundColor: "rgba(255,255,255,0.5)" },
-  cap: { textTransform: "capitalize", opacity: 0.85 },
-  day: { fontSize: 44, lineHeight: 48 },
-  time: { fontSize: 18, lineHeight: 22, marginTop: spacing.sm },
-  notch: { position: "absolute", right: STUB - NOTCH, width: NOTCH * 2, height: NOTCH * 2, borderRadius: NOTCH, backgroundColor: colors.background },
+  duel: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.sm },
+  side: { flex: 1, alignItems: "center", gap: spacing.sm },
+  teamName: { textAlign: "center", fontSize: 15, lineHeight: 18 },
+  clock: { alignItems: "center", gap: 2 },
+  time: { fontSize: 40, lineHeight: 44, fontWeight: "700" },
+  meta: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
+  center: { textAlign: "center" },
 });

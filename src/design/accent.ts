@@ -6,7 +6,7 @@
 export const FALLBACK_ACCENT = "#B8460F";
 
 const DARKEST_LIGHT_SURFACE = "#EEEEEB";
-const INK_DARK = "#18181A";
+const INK_DARK = "#0B1220";
 const INK_LIGHT = "#FFFFFF";
 
 type Rgb = [number, number, number];

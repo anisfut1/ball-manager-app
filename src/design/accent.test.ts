@@ -9,7 +9,7 @@ describe("deriveClubAccent", () => {
   it("club jaune : identité gardée, texte assombri jusqu'à 4.5:1, encre graphite", () => {
     const yellow = deriveClubAccent("#FFD400");
     expect(yellow.accent).toBe("#FFD400");
-    expect(yellow.ink).toBe("#18181A");
+    expect(yellow.ink).toBe("#0B1220");
     expect(contrastRatio(yellow.text, "#EEEEEB")).toBeGreaterThanOrEqual(4.5);
   });
 
