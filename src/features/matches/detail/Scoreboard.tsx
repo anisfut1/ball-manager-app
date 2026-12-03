@@ -5,7 +5,7 @@ import { AppText } from "@/components/ui";
 import { CountUp } from "@/components/motion";
 import { useClubAccent } from "@/design/ClubTheme";
 import { displayName } from "@/lib/display-name";
-import { radius, shadows, spacing } from "@/design";
+import { colors, radius, shadows, spacing } from "@/design";
 import { ClubBadge } from "@/features/onboarding/ClubBadge";
 import { SheetBox } from "../MatchCard";
 import { journeeLabel, MATCH_TZ, matchOutcome, matchStatusLabel } from "../match-model";
@@ -22,7 +22,7 @@ export interface ScoreboardTeam {
 function TeamColumn({ team, sideLabel, dim }: { team: ScoreboardTeam; sideLabel: string; dim: boolean }) {
   return (
     <View style={styles.team}>
-      <ClubBadge name={team.logoName} logoUrl={team.logoUrl} accentColor={team.isClub ? team.accentColor : "#6E6E67"} size={56} />
+      <ClubBadge name={team.logoName} logoUrl={team.logoUrl} accentColor={team.isClub ? team.accentColor : colors.nightDim} size={56} />
       <AppText variant="eyebrow" style={styles.boardLabel}>
         {sideLabel}
       </AppText>
@@ -93,21 +93,21 @@ export function Scoreboard({ match, home, away }: { match: MatchDetailsDto; home
       </View>
       <View style={styles.footer}>
         <View style={styles.meta}>
-          <Ionicons name="calendar-outline" size={15} color="#A3A39C" />
+          <Ionicons name="calendar-outline" size={15} color={colors.nightMuted} />
           <AppText variant="meta" style={styles.boardLabel}>
             {longDate ? longDate.charAt(0).toUpperCase() + longDate.slice(1) : "Date à confirmer"}
           </AppText>
         </View>
         {time ? (
           <View style={styles.meta}>
-            <Ionicons name="time-outline" size={15} color="#A3A39C" />
+            <Ionicons name="time-outline" size={15} color={colors.nightMuted} />
             <AppText variant="meta" style={styles.boardLabel}>
               {time}
             </AppText>
           </View>
         ) : null}
         <View style={styles.meta}>
-          <Ionicons name="location-outline" size={15} color="#A3A39C" />
+          <Ionicons name="location-outline" size={15} color={colors.nightMuted} />
           <AppText variant="meta" numberOfLines={2} style={[styles.flex, styles.boardLabel]}>
             {displayName(match.venueLabel) || "Lieu à confirmer"}
           </AppText>
@@ -118,16 +118,16 @@ export function Scoreboard({ match, home, away }: { match: MatchDetailsDto; home
 }
 
 /** Le tableau d'affichage : panneau sombre, comme dans une salle. */
-const BOARD = "#18181A";
+const BOARD = colors.night;
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: BOARD, borderRadius: radius.lg, overflow: "hidden", ...shadows.card },
+  card: { backgroundColor: BOARD, borderRadius: radius.xl, overflow: "hidden", ...shadows.card },
   top: { flexDirection: "row", paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   badges: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   main: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xxl },
   boardInk: { color: "#FFFFFF" },
-  boardDim: { color: "#8A8A84" },
-  boardLabel: { color: "#A3A39C" },
+  boardDim: { color: colors.nightDim },
+  boardLabel: { color: colors.nightMuted },
   team: { flex: 1, alignItems: "center", gap: spacing.xs },
   center: { textAlign: "center" },
   score: { alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.xs },
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   scoreCol: { alignItems: "center", gap: spacing.xs },
   lead: { width: 28, height: 4, borderRadius: 2 },
   dash: { fontSize: 30, lineHeight: 50 },
-  footer: { gap: spacing.xs, padding: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.12)" },
+  footer: { gap: spacing.xs, padding: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.nightLine },
   meta: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   flex: { flex: 1 },
 });

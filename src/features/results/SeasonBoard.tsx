@@ -1,16 +1,16 @@
 import { StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui";
 import { CountUp } from "@/components/motion";
-import { radius, spacing } from "@/design";
+import { colors, radius, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { SheetBox } from "@/features/matches/MatchCard";
 import { matchOutcome } from "@/features/matches/match-model";
 import type { MatchListItem } from "@/api/endpoints/clubSpace";
 import type { ResultGroup } from "./result-groups";
 
-const BOARD = "#18181A";
-const MUTED = "#9A9A93";
-const DIM = "#6E6E67";
+const BOARD = colors.night;
+const MUTED = colors.nightMuted;
+const DIM = colors.nightDim;
 
 /** Les dernières cases V/D, de la plus ancienne à la plus récente. */
 export function FormStrip({ results, limit = 5, dark = false, size = 20 }: { results: MatchListItem[]; limit?: number; dark?: boolean; size?: number }) {

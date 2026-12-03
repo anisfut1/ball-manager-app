@@ -41,7 +41,7 @@ export default function PlayerScreen() {
       {query.error ? <ErrorState message={humanMessage(query.error)} onRetry={() => void query.refetch()} /> : null}
       {p ? (
         <>
-          <View style={[styles.hero, { backgroundColor: "#141414" }]}>
+          <View style={[styles.hero, { backgroundColor: colors.night }]}>
             <View style={[styles.glow, { backgroundColor: accent.accent }]} />
             {p.player.photoUrl ? (
               <Image source={{ uri: p.player.photoUrl }} style={styles.portrait} contentFit="cover" accessibilityLabel={`Photo de ${p.player.firstName} ${p.player.lastName}`} />

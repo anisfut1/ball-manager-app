@@ -32,7 +32,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: accent.text,
         tabBarInactiveTintColor: colors.subtle,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarStyle: { backgroundColor: colors.surfaceRaised, borderTopColor: colors.border },
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >
