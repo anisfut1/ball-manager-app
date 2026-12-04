@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { Button } from "./Button";
 
 describe("Button : comportement", () => {
@@ -23,5 +24,23 @@ describe("Button : comportement", () => {
     expect(screen.queryByText("Envoyer")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Envoyer" }));
     expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+describe("Button : libellé long (US-01)", () => {
+  const SENTINEL = "Libellé sentinelle de soixante caractères pour deux lignes !";
+
+  it("tient sur deux lignes au plus, centré, et peut rétrécir dans sa ligne", async () => {
+    expect(SENTINEL).toHaveLength(60);
+    await render(<Button label={SENTINEL} />);
+    const text = screen.getByText(SENTINEL);
+    expect(text.props.numberOfLines).toBe(2);
+    expect(StyleSheet.flatten(text.props.style)).toMatchObject({ flexShrink: 1, textAlign: "center" });
+  });
+
+  it("garde le libellé complet, le rôle et le libellé d'accessibilité", async () => {
+    await render(<Button label={SENTINEL} />);
+    expect(screen.getByRole("button", { name: SENTINEL }).props.accessibilityLabel).toBe(SENTINEL);
+    expect(screen.getByText(SENTINEL)).toBeTruthy();
   });
 });

@@ -10,7 +10,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
         const selected = o.value === value;
         return (
           <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => onChange(o.value)} style={[styles.item, selected && styles.selected]}>
-            <AppText variant="callout" tone={selected ? "default" : "muted"} style={selected ? styles.strong : null} numberOfLines={1}>
+            <AppText variant="callout" tone={selected ? "default" : "muted"} style={[styles.label, selected && styles.strong]} numberOfLines={2}>
               {o.label}
             </AppText>
           </Pressable>
@@ -24,5 +24,6 @@ const styles = StyleSheet.create({
   track: { flexDirection: "row", backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: 3 },
   item: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, paddingHorizontal: spacing.sm },
   selected: { backgroundColor: colors.surfaceRaised, ...shadows.card },
+  label: { textAlign: "center" },
   strong: { fontWeight: "600" },
 });

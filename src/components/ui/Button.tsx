@@ -42,7 +42,7 @@ export function Button({ label, variant = "primary", size = "md", icon, loading 
       ) : (
         <View style={styles.row}>
           {icon}
-          <AppText variant="bodyStrong" color={palette.fg} numberOfLines={1}>
+          <AppText variant="bodyStrong" color={palette.fg} numberOfLines={2} style={styles.label}>
             {label}
           </AppText>
         </View>
@@ -56,4 +56,5 @@ const styles = StyleSheet.create({
   large: { minHeight: 48 },
   full: { alignSelf: "stretch" },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  label: { flexShrink: 1, textAlign: "center" },
 });
