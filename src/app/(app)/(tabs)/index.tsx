@@ -15,6 +15,7 @@ import { ActionItem } from "@/features/home/ActionCards";
 import { ClubHeader } from "@/features/home/ClubHeader";
 import { CoachChecklist } from "@/features/home/CoachChecklist";
 import { LicensedSearchCard } from "@/features/licensed-access/LicensedSearchCard";
+import { PushInvite } from "@/features/home/PushInvite";
 import { actionKey, isPending, sortActions } from "@/features/home/action-center-model";
 import { buildAgenda, type AgendaItem } from "@/features/home/agenda";
 import { useActionCenter, useAnswer } from "@/features/home/useActionCenter";
@@ -127,6 +128,8 @@ function MemberHome() {
           ) : null}
         </>
       ) : null}
+
+      <PushInvite />
 
       {/* Checklist hebdomadaire des coachs (demande du club, 2026-11-30). */}
       <CoachChecklist clubSlug={club.slug} as={as} />
