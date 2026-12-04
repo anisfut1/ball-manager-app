@@ -3,12 +3,22 @@ import { StyleSheet } from "react-native";
 import { upcomingWeekendDays } from "./labels";
 import { DateChooser, SlotChooser } from "./SlotPicker";
 
-const mockAvailability = {
+const AWAY = {
   matchType: "AWAY",
   rules: { earliestStart: null, latestStart: null, gridStart: "09:00", gridEnd: "18:00", durationMinutes: 120, slotStepMinutes: 60 },
   venues: [],
   awayCandidateStartTimes: [{ localStart: "14:00", localEnd: "16:00", startAt: "2027-01-09T13:00:00Z", endAt: "2027-01-09T15:00:00Z", available: true, conflicts: [], warnings: [] }],
 };
+const HOME = {
+  matchType: "HOME",
+  rules: { earliestStart: "09:00", latestStart: "18:00", gridStart: "09:00", gridEnd: "18:00", durationMinutes: 120, slotStepMinutes: 60 },
+  venues: [{ venue: { id: "v1", name: "Gymnase Démo" }, existingMatches: [], pendingRequests: [], candidateStartTimes: [{ localStart: "14:00", localEnd: "16:00", startAt: "2027-01-09T13:00:00Z", endAt: "2027-01-09T15:00:00Z", available: true, conflicts: [], warnings: [] }] }],
+  awayCandidateStartTimes: [],
+};
+let mockAvailability: unknown = AWAY;
+beforeEach(() => {
+  mockAvailability = AWAY;
+});
 
 jest.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => jest.requireActual("@/test-support/queries").queryResult(queryKey, { "derogation-availability": mockAvailability }),
@@ -52,5 +62,15 @@ describe("SlotPicker : hauteur des cases (US-02)", () => {
       expect(style.minHeight).toBe(44);
       expect(style.height).toBeUndefined();
     }
+  });
+});
+
+describe("SlotChooser : grille des gymnases", () => {
+  it("propose les créneaux du gymnase et transmet celui qui est touché", async () => {
+    mockAvailability = HOME;
+    const onChange = jest.fn();
+    await render(<SlotChooser as="lic" matchId="m1" date="2027-01-09" timezone="Europe/Paris" venues={[]} value={null} onChange={onChange} />);
+    await fireEvent.press(screen.getByRole("button", { name: /Gymnase Démo, 14:00 à 16:00, disponible/ }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ localStart: "14:00", venueId: "v1" }));
   });
 });
