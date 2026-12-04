@@ -25,6 +25,12 @@ jest.mock("@tanstack/react-query", () => ({
 }));
 jest.mock("@/auth/SessionProvider", () => ({ useActiveClub: () => ({ clubSlug: "club-demo", timezone: "Europe/Paris" }) }));
 
+let mockFontScale = 1;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({ __esModule: true, default: () => ({ width: 375, height: 667, scale: 2, fontScale: mockFontScale }) }));
+beforeEach(() => {
+  mockFontScale = 1;
+});
+
 describe("DateChooser : jours", () => {
   it("propose les week-ends à venir et transmet le jour touché", async () => {
     const onChange = jest.fn();
@@ -72,5 +78,33 @@ describe("SlotChooser : grille des gymnases", () => {
     await render(<SlotChooser as="lic" matchId="m1" date="2027-01-09" timezone="Europe/Paris" venues={[]} value={null} onChange={onChange} />);
     await fireEvent.press(screen.getByRole("button", { name: /Gymnase Démo, 14:00 à 16:00, disponible/ }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ localStart: "14:00", venueId: "v1" }));
+  });
+});
+
+describe("SlotChooser : grille à la taille du texte (US-04)", () => {
+  /** Rend la grille à l'échelle donnée et relève la colonne des heures et le créneau de 14:00. */
+  async function measure(fontScale: number) {
+    mockFontScale = fontScale;
+    mockAvailability = HOME;
+    await render(<SlotChooser as="lic" matchId="m1" date="2027-01-09" timezone="Europe/Paris" venues={[]} value={null} onChange={jest.fn()} />);
+    const hour = screen.getByText("14:00");
+    const slot = screen.getByRole("button", { name: /14:00 à 16:00/ }).parent!;
+    return {
+      column: StyleSheet.flatten(hour.parent!.props.style),
+      hourTop: StyleSheet.flatten(hour.props.style).top as number,
+      slot: StyleSheet.flatten(slot.props.style),
+    };
+  }
+
+  it.each([1, 1.6])("échelle %p : colonne et créneaux grandissent ensemble, 14:00 reste sur son heure", async (fontScale) => {
+    const { column, hourTop, slot } = await measure(fontScale);
+    const row = 48 * fontScale;
+    expect(column.width).toBeCloseTo(48 * fontScale);
+    expect(slot.height).toBeCloseTo(row - 4);
+    // Grille de 09:00 : 14:00 est à 5 heures du haut. L'étiquette est remontée de 8, le créneau descendu de 2.
+    expect(hourTop + 8).toBeCloseTo(5 * row);
+    expect((slot.top as number) - 2).toBeCloseTo(5 * row);
+    // Fin de grille : 18:00 + la durée d'un match (120 min), soit 11 heures.
+    expect(column.height).toBeCloseTo(11 * row);
   });
 });

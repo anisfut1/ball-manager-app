@@ -6,7 +6,7 @@ import { derogationsApi, type CandidateSlot, type ClubVenue, type DerogationAvai
 import { ApiError, humanMessage } from "@/api/errors";
 import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Banner, Button, CardSkeletons, EmptyState, ErrorState, TextField } from "@/components/ui";
-import { colors, radius, shadows, spacing } from "@/design";
+import { colors, radius, shadows, spacing, useScaleWithText } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { zonedToUtcIso } from "@/lib/dates";
 import { AWAY_NOTICE, formatTime, localDateKey, PENDING_WARNING, upcomingWeekendDays } from "./labels";
@@ -23,7 +23,8 @@ export interface SlotSelection {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const ROW = 48; // hauteur d'un créneau — cibles tactiles ≥ 44 pt
+const ROW_BASE = 48; // hauteur d'un créneau en texte standard — cibles tactiles ≥ 44 pt
+const HOURS_BASE = 48; // largeur de la colonne des heures en texte standard
 
 function minutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
@@ -150,13 +151,15 @@ export function SlotChooser({ as, matchId, date, timezone, venues, value, onChan
  */
 function VenuePlanning({ availability, selected, onSelect, localTime }: { availability: DerogationAvailability; selected: SlotSelection | null; onSelect: (s: SlotSelection) => void; localTime: (iso: string) => string }) {
   const accent = useClubAccent();
+  const scaled = useScaleWithText();
+  const row = scaled(ROW_BASE);
   const [explained, setExplained] = useState<string | null>(null);
   const gridStart = minutes(availability.rules.gridStart);
   const gridEnd = minutes(availability.rules.gridEnd) + availability.rules.durationMinutes;
   const hours: number[] = [];
   for (let m = Math.floor(gridStart / 60) * 60; m <= gridEnd; m += 60) hours.push(m);
-  // Un créneau garde ROW de haut quel que soit le pas (demi-heures depuis le 2026-10-22) : l'heure s'agrandit d'autant.
-  const hourHeight = ROW * (60 / (availability.rules.slotStepMinutes || 60));
+  // Un créneau garde la même hauteur (`row`) quel que soit le pas (demi-heures depuis le 2026-10-22) : l'heure s'agrandit d'autant.
+  const hourHeight = row * (60 / (availability.rules.slotStepMinutes || 60));
   const height = ((gridEnd - gridStart) / 60) * hourHeight;
   const top = (hhmm: string) => ((minutes(hhmm) - gridStart) / 60) * hourHeight;
   const block = (availability.rules.durationMinutes / 60) * hourHeight;
@@ -182,7 +185,7 @@ function VenuePlanning({ availability, selected, onSelect, localTime }: { availa
               </View>
             </View>
             <View style={styles.timeline}>
-              <View style={[styles.scale, { height }]}>
+              <View style={[styles.scale, { height, width: scaled(HOURS_BASE) }]}>
                 {hours.map((m) => (
                   <AppText key={m} variant="meta" tone="subtle" style={[styles.hour, { top: ((m - gridStart) / 60) * hourHeight - 8 }]}>
                     {`${String(Math.floor(m / 60)).padStart(2, "0")}:00`}
@@ -197,7 +200,7 @@ function VenuePlanning({ availability, selected, onSelect, localTime }: { availa
                   const isSel = selected?.venueId === lane.venue.id && selected.startAt === slot.startAt;
                   const reason = conflictText(slot, localTime);
                   return (
-                    <View key={slot.startAt} style={[styles.slotWrap, { top: top(slot.localStart) + 2, height: ROW - 4 }]}>
+                    <View key={slot.startAt} style={[styles.slotWrap, { top: top(slot.localStart) + 2, height: row - 4 }]}>
                       {slot.available ? (
                         <Pressable
                           accessibilityRole="button"
@@ -355,7 +358,7 @@ const styles = StyleSheet.create({
   lane: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surfaceRaised, overflow: "hidden", ...shadows.card },
   laneHead: { flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   timeline: { flexDirection: "row", paddingHorizontal: spacing.sm, paddingVertical: spacing.md },
-  scale: { width: 48, position: "relative" },
+  scale: { position: "relative" },
   hour: { position: "absolute", left: 0, fontSize: 11 },
   track: { flex: 1, position: "relative" },
   line: { position: "absolute", left: 0, right: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: colors.border },
