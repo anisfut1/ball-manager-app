@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/auth/SessionProvider";
 import { createDeduper, internalPathFor, resolveDestination } from "@/linking/resolveDestination";
 import { notificationPath } from "./notification-path";
-import { refreshPushRegistration, registerToken } from "./registration";
+import { registerToken, syncPushOnSignIn } from "./registration";
 
 /**
  * Notification au premier plan : bannière iOS + données rafraîchies en
@@ -29,9 +29,9 @@ export function PushBridge() {
   const queryClient = useQueryClient();
   const sessions = useMemo(() => Object.values(state.clubs), [state.clubs]);
 
-  // Jeton à jour pour chaque club (réinstallation, restauration, nouveau club).
+  // Connecté : demande système iOS si elle n'a jamais été posée, sinon jeton à jour pour chaque club.
   useEffect(() => {
-    if (signedIn) void refreshPushRegistration(sessions);
+    if (signedIn) void syncPushOnSignIn(sessions).catch(() => undefined);
   }, [signedIn, sessions]);
 
   // APNs renouvelle le jeton : mise à jour côté serveur (sans boucle : envoi seulement s'il change).

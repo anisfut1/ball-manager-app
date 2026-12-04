@@ -10,8 +10,9 @@ import { currentApnsEnvironment, type ApnsEnvironment } from "./apns-environment
  * Notifications APNs DIRECTES (ball-manager-back, docs/PUSH.md) : jeton
  * natif (`getDevicePushTokenAsync`, PAS le jeton Expo), rattaché à la
  * session d'appareil de CHAQUE club. Aucune infrastructure tierce.
- * La permission n'est jamais demandée au lancement : seulement depuis un
- * écran qui explique pourquoi, après connexion.
+ * La permission n'est jamais demandée au lancement à froid : la fenêtre
+ * système iOS s'ouvre d'elle-même juste APRÈS connexion (`syncPushOnSignIn`),
+ * une seule fois ; ensuite tout se règle dans le profil.
  */
 export type PushPermission = "granted" | "denied" | "undetermined" | "unavailable";
 
@@ -63,6 +64,27 @@ export async function refreshPushRegistration(sessions: ClubSession[]): Promise<
   if (sessions.length === 0 || (await pushPermission()) !== "granted") return;
   const token = await Notifications.getDevicePushTokenAsync().catch(() => null);
   if (token && typeof token.data === "string") await registerToken(sessions, token.data);
+}
+
+/** Une seule demande automatique par lancement (iOS ne la réaffiche de toute façon jamais après une réponse). */
+let autoPromptStarted = false;
+
+/**
+ * Dès qu'une session existe : permission jamais demandée → fenêtre système
+ * iOS tout de suite ; déjà accordée → jeton remis à jour ; refusée → rien.
+ */
+export async function syncPushOnSignIn(sessions: ClubSession[]): Promise<void> {
+  if (sessions.length === 0) return;
+  const permission = await pushPermission();
+  if (permission === "granted") return refreshPushRegistration(sessions);
+  if (permission !== "undetermined" || autoPromptStarted) return;
+  autoPromptStarted = true;
+  await enablePush(sessions);
+}
+
+/** Réservé aux tests. */
+export function resetAutoPromptForTests(): void {
+  autoPromptStarted = false;
 }
 
 /** État local seulement (aucun appel réseau) : le jeton de ce club n'est plus considéré comme enregistré. */

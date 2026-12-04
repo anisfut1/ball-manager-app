@@ -30,3 +30,37 @@ describe("environnement APNs", () => {
     expect(registrationKey("abc", "development")).not.toBe(registrationKey("abc", "production"));
   });
 });
+
+describe("demande de permission dès la connexion", () => {
+  const session = { clubSlug: "sc-sete", secret: "s", account: null } as never;
+  beforeEach(() => {
+    jest.resetModules();
+  });
+  const load = (permissions: { granted: boolean; canAskAgain: boolean }) => {
+    const requestPermissionsAsync = jest.fn(async () => ({ granted: false }));
+    jest.doMock("expo-notifications", () => ({ getPermissionsAsync: async () => permissions, requestPermissionsAsync, getDevicePushTokenAsync: async () => ({ data: 1 }) }));
+    jest.doMock("react-native", () => ({ Platform: { OS: "ios" } }));
+    jest.doMock("expo-application", () => ({}));
+    jest.doMock("@/api/endpoints/auth", () => ({ authApi: {} }));
+    jest.doMock("@/api/endpoints/account", () => ({ accountApi: {} }));
+    jest.doMock("./apns-environment", () => ({ currentApnsEnvironment: async () => null }));
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require("./registration") as typeof import("./registration");
+    return { mod, requestPermissionsAsync };
+  };
+  it("jamais demandée → fenêtre système une seule fois, pas à chaque changement de session", async () => {
+    const { mod, requestPermissionsAsync } = load({ granted: false, canAskAgain: true });
+    await mod.syncPushOnSignIn([session]);
+    await mod.syncPushOnSignIn([session]);
+    expect(requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  });
+  it("refusée, ou personne de connecté → aucune fenêtre", async () => {
+    const refused = load({ granted: false, canAskAgain: false });
+    await refused.mod.syncPushOnSignIn([session]);
+    expect(refused.requestPermissionsAsync).not.toHaveBeenCalled();
+    jest.resetModules();
+    const none = load({ granted: false, canAskAgain: true });
+    await none.mod.syncPushOnSignIn([]);
+    expect(none.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+});
