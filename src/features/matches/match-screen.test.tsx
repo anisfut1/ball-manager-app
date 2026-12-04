@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import MatchScreen from "@/app/(app)/c/[clubSlug]/matchs/[matchId]/index";
 
 jest.mock("@tanstack/react-query", () => ({
@@ -23,5 +24,16 @@ describe("Fiche match : onglets", () => {
     for (const name of [/Composition/, /Statistiques/, /Officiels/, /e-Marque/]) expect(screen.getByRole("tab", { name, selected: false })).toBeTruthy();
     await fireEvent.press(screen.getByRole("tab", { name: /Officiels/ }));
     expect(screen.getByRole("tab", { name: /Officiels/, selected: true })).toBeTruthy();
+  });
+});
+
+describe("Fiche match : hauteur des onglets (US-02)", () => {
+  it("a une hauteur minimale de 40, sans hauteur fixe", async () => {
+    await render(<MatchScreen />);
+    for (const element of screen.getAllByRole("tab")) {
+      const style = StyleSheet.flatten(element.props.style);
+      expect(style.minHeight).toBe(40);
+      expect(style.height).toBeUndefined();
+    }
   });
 });

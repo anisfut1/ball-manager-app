@@ -136,6 +136,6 @@ const styles = StyleSheet.create({
   block: { gap: spacing.md },
   tabBar: { marginHorizontal: -spacing.gutter },
   tabs: { gap: spacing.sm, paddingHorizontal: spacing.gutter },
-  tab: { flexDirection: "row", alignItems: "center", gap: spacing.xs, height: 40, paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised },
+  tab: { flexDirection: "row", alignItems: "center", gap: spacing.xs, minHeight: 40, paddingVertical: spacing.xs, paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised },
   tabText: { fontWeight: "600" },
 });

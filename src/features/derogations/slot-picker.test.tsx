@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { upcomingWeekendDays } from "./labels";
 import { DateChooser, SlotChooser } from "./SlotPicker";
 
@@ -31,5 +32,25 @@ describe("SlotChooser : match à l'extérieur", () => {
     await render(<SlotChooser as="lic" matchId="m1" date="2027-01-09" timezone="Europe/Paris" venues={[]} value={null} onChange={onChange} />);
     await fireEvent.press(screen.getByRole("button", { name: "14:00" }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ localStart: "14:00", venueId: null }));
+  });
+});
+
+describe("SlotPicker : hauteur des cases (US-02)", () => {
+  it("jour : hauteur minimale de 72, sans hauteur fixe", async () => {
+    const first = upcomingWeekendDays(new Date(), "Europe/Paris", 6)[0]!;
+    await render(<DateChooser timezone="Europe/Paris" value={null} onChange={jest.fn()} />);
+    for (const element of [screen.getByRole("button", { name: first.label })]) {
+      const style = StyleSheet.flatten(element.props.style);
+      expect(style.minHeight).toBe(72);
+      expect(style.height).toBeUndefined();
+    }
+  });
+  it("heure à l'extérieur : hauteur minimale de 44, sans hauteur fixe", async () => {
+    await render(<SlotChooser as="lic" matchId="m1" date="2027-01-09" timezone="Europe/Paris" venues={[]} value={null} onChange={jest.fn()} />);
+    for (const element of [screen.getByRole("button", { name: "14:00" })]) {
+      const style = StyleSheet.flatten(element.props.style);
+      expect(style.minHeight).toBe(44);
+      expect(style.height).toBeUndefined();
+    }
   });
 });

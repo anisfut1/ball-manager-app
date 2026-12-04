@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import ResultsScreen from "@/app/(app)/(tabs)/resultats";
 
 const POOL = { poolId: "p1", teamName: "U15F", categoryLabel: null, competitionName: null, poolName: "Poule A", updatedAt: null, rows: [] };
@@ -20,5 +21,16 @@ describe("Résultats : filtres par équipe", () => {
     await fireEvent.press(screen.getByRole("button", { name: "U15F" }));
     expect(screen.getByRole("button", { name: "U15F", selected: true })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Toutes", selected: false })).toBeTruthy();
+  });
+});
+
+describe("Résultats : hauteur des pastilles (US-02)", () => {
+  it("a une hauteur minimale de 36, sans hauteur fixe", async () => {
+    await render(<ResultsScreen />);
+    for (const element of ["Toutes", "U15F"].map((name) => screen.getByRole("button", { name }))) {
+      const style = StyleSheet.flatten(element.props.style);
+      expect(style.minHeight).toBe(36);
+      expect(style.height).toBeUndefined();
+    }
   });
 });

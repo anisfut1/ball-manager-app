@@ -138,7 +138,7 @@ function GroupDetail({ group, club }: { group: ResultGroup; club: ReturnType<typ
 const styles = StyleSheet.create({
   chipBar: { marginHorizontal: -spacing.gutter },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.gutter },
-  chip: { height: 36, justifyContent: "center", paddingHorizontal: spacing.md, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised },
+  chip: { minHeight: 36, paddingVertical: spacing.xs, justifyContent: "center", paddingHorizontal: spacing.md, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised },
   chipActive: { backgroundColor: colors.foreground, borderColor: colors.foreground },
   chipTextActive: { fontWeight: "500" },
   list: { backgroundColor: colors.surfaceRaised, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: "hidden", ...shadows.card },

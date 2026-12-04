@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   portraitEmpty: { alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.1)" },
   lastName: { textAlign: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs, marginTop: spacing.sm },
-  heroChip: { flexDirection: "row", alignItems: "center", gap: spacing.xs, height: 28, paddingHorizontal: spacing.sm + 2, borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(255,255,255,0.15)", backgroundColor: "rgba(255,255,255,0.1)" },
+  heroChip: { flexDirection: "row", alignItems: "center", gap: spacing.xs, minHeight: 28, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm + 2, borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(255,255,255,0.15)", backgroundColor: "rgba(255,255,255,0.1)" },
   bold: { fontWeight: "600" },
   figures: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   figure: { flexBasis: "47%", flexGrow: 1, gap: 2, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadows.card },

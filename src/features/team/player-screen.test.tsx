@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import PlayerScreen from "@/app/(app)/c/[clubSlug]/joueurs/[licencieId]";
 
 const mockPlayer = {
@@ -24,5 +25,16 @@ describe("Fiche joueur : en-tête", () => {
     await render(<PlayerScreen />);
     expect(screen.getByText("U15F")).toBeTruthy();
     expect(screen.getByText("Coach U13M")).toBeTruthy();
+  });
+});
+
+describe("Fiche joueur : hauteur des pastilles (US-02)", () => {
+  it("a une hauteur minimale de 28, sans hauteur fixe", async () => {
+    await render(<PlayerScreen />);
+    for (const element of ["U15F", "Coach U13M"].map((name) => screen.getByText(name).parent!)) {
+      const style = StyleSheet.flatten(element.props.style);
+      expect(style.minHeight).toBe(28);
+      expect(style.height).toBeUndefined();
+    }
   });
 });
