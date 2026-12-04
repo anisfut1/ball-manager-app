@@ -1,0 +1,35 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { upcomingWeekendDays } from "./labels";
+import { DateChooser, SlotChooser } from "./SlotPicker";
+
+const mockAvailability = {
+  matchType: "AWAY",
+  rules: { earliestStart: null, latestStart: null, gridStart: "09:00", gridEnd: "18:00", durationMinutes: 120, slotStepMinutes: 60 },
+  venues: [],
+  awayCandidateStartTimes: [{ localStart: "14:00", localEnd: "16:00", startAt: "2027-01-09T13:00:00Z", endAt: "2027-01-09T15:00:00Z", available: true, conflicts: [], warnings: [] }],
+};
+
+jest.mock("@tanstack/react-query", () => ({
+  useQuery: ({ queryKey }: { queryKey: unknown[] }) => jest.requireActual("@/test-support/queries").queryResult(queryKey, { "derogation-availability": mockAvailability }),
+}));
+jest.mock("@/auth/SessionProvider", () => ({ useActiveClub: () => ({ clubSlug: "club-demo", timezone: "Europe/Paris" }) }));
+
+describe("DateChooser : jours", () => {
+  it("propose les week-ends à venir et transmet le jour touché", async () => {
+    const onChange = jest.fn();
+    const first = upcomingWeekendDays(new Date(), "Europe/Paris", 6)[0]!;
+    await render(<DateChooser timezone="Europe/Paris" value={null} onChange={onChange} />);
+    expect(screen.getByRole("button", { name: first.label, selected: false })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: first.label }));
+    expect(onChange).toHaveBeenCalledWith(first.date);
+  });
+});
+
+describe("SlotChooser : match à l'extérieur", () => {
+  it("transmet l'heure touchée", async () => {
+    const onChange = jest.fn();
+    await render(<SlotChooser as="lic" matchId="m1" date="2027-01-09" timezone="Europe/Paris" venues={[]} value={null} onChange={onChange} />);
+    await fireEvent.press(screen.getByRole("button", { name: "14:00" }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ localStart: "14:00", venueId: null }));
+  });
+});
