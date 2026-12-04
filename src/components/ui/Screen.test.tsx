@@ -33,3 +33,24 @@ describe("Screen : comportement", () => {
     expect(hostTypes()).not.toContain("ScrollView");
   });
 });
+
+describe("Screen : clavier (US-03)", () => {
+  it("ajuste son défilement au clavier par défaut", async () => {
+    await render(<Screen testID="ecran">{child}</Screen>);
+    expect(screen.getByTestId("ecran").props.automaticallyAdjustKeyboardInsets).toBe(true);
+  });
+
+  it("laisse un écran désactiver cet ajustement", async () => {
+    await render(
+      <Screen testID="ecran" automaticallyAdjustKeyboardInsets={false}>
+        {child}
+      </Screen>,
+    );
+    expect(screen.getByTestId("ecran").props.automaticallyAdjustKeyboardInsets).toBe(false);
+  });
+
+  it("ne rend toujours aucun ScrollView avec scroll={false}", async () => {
+    await render(<Screen scroll={false}>{child}</Screen>);
+    expect(hostTypes()).not.toContain("ScrollView");
+  });
+});

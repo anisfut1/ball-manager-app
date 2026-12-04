@@ -102,7 +102,7 @@ function Wizard({ as, context, initialMatchId }: { as: string; context: Derogati
 
   return (
     <View style={styles.root}>
-      <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <AppText variant="callout" tone="muted">
           Choisis le match, la nouvelle date et un créneau libre : le coordinateur du club reçoit ta demande.
         </AppText>

@@ -22,6 +22,7 @@ export function Screen({ children, refreshing = false, onRefresh, scroll = true,
           contentContainerStyle={[styles.content, contentContainerStyle]}
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           {...props}
         >
           {children}

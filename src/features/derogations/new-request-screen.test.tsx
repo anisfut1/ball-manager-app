@@ -28,3 +28,12 @@ describe("Nouvelle demande de dérogation : comportement", () => {
     expect(screen.getByRole("button", { name: "Retour" })).toBeTruthy();
   });
 });
+
+describe("Nouvelle demande de dérogation : clavier (US-03)", () => {
+  it("ajuste le défilement de l'assistant au clavier", async () => {
+    await render(<NewDerogationScreen />);
+    let node = screen.getByText("Quel match veux-tu déplacer ?").parent;
+    while (node && node.type !== "RCTScrollView") node = node.parent;
+    expect(node?.props.automaticallyAdjustKeyboardInsets).toBe(true);
+  });
+});
