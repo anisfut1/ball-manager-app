@@ -8,7 +8,7 @@ import { queryKeys } from "@/api/queryKeys";
 import { TABLE_ROLES, tablesApi, type TableMatch, type TableRole } from "@/api/endpoints/tables";
 import { useActiveClub, useSession } from "@/auth/SessionProvider";
 import { AppText, Avatar, Badge, Banner, Button, Card, CardSkeletons, EmptyState, ErrorState, Screen } from "@/components/ui";
-import { colors, radius, spacing } from "@/design";
+import { colors, radius, spacing, useScaleWithText } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { ClubHeader } from "@/features/home/ClubHeader";
 import { MATCH_TZ, matchTime } from "@/features/matches/match-model";
@@ -90,6 +90,7 @@ function TableMatchCard({ match, meId, canManage, onChanged, onDesignate }: { ma
   const club = useActiveClub();
   const { roles } = useRoles();
   const accent = useClubAccent();
+  const scaled = useScaleWithText();
   const manager = roles.actorFor("tables");
   const [error, setError] = useState<{ role: TableRole; message: string; canForce: boolean } | null>(null);
   const assign = useMutation({
@@ -117,7 +118,7 @@ function TableMatchCard({ match, meId, canManage, onChanged, onDesignate }: { ma
   return (
     <Card>
       <View style={styles.head}>
-        <View style={styles.timeBox}>
+        <View style={[styles.timeBox, { width: scaled(64) }]}>
           <AppText variant="eyebrow" tone="subtle">
             {match.match.matchDatetime ? formatShortDay(match.match.matchDatetime, MATCH_TZ).split(" ")[0] : "—"}
           </AppText>
@@ -228,7 +229,7 @@ const styles = StyleSheet.create({
   navButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
   pressed: { opacity: 0.8 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
-  timeBox: { width: 64, alignItems: "center", paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
+  timeBox: { alignItems: "center", paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
   flex: { flex: 1 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.xs },
   post: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised },

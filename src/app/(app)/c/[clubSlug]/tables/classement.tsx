@@ -10,7 +10,7 @@ import type { Dto } from "@/api/types";
 import { humanMessage } from "@/api/errors";
 import { queryKeys } from "@/api/queryKeys";
 import { AppText, Avatar, CardSkeletons, EmptyState, ErrorState, Screen, initials } from "@/components/ui";
-import { colors, radius, shadows, spacing } from "@/design";
+import { colors, radius, shadows, spacing, useScaleWithText } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { useClubInfo } from "@/features/matches/useClubInfo";
 
@@ -107,9 +107,10 @@ function PodiumSpot({ entry, first, onPress }: { entry: Entry; first: boolean; o
 }
 
 function Row({ entry, first, onPress }: { entry: Entry; first: boolean; onPress: () => void }) {
+  const scaled = useScaleWithText();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, !first && styles.sep, pressed && styles.pressed]}>
-      <AppText variant="bodyStrong" tone="muted" style={styles.rowRank}>
+      <AppText variant="bodyStrong" tone="muted" style={[styles.rowRank, { width: scaled(26) }]}>
         {entry.rank}
       </AppText>
       <Avatar firstName={entry.licencie.firstName} lastName={entry.licencie.lastName} photoUrl={entry.licencie.photoUrl} size={40} />
@@ -149,7 +150,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 64, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   pressed: { backgroundColor: colors.surfaceMuted },
-  rowRank: { width: 26, textAlign: "center" },
+  rowRank: { textAlign: "center" },
   flex: { flex: 1 },
   right: { alignItems: "flex-end" },
 });

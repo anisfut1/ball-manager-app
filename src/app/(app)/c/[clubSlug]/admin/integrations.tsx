@@ -7,7 +7,7 @@ import { humanMessage } from "@/api/errors";
 import { queryKeys } from "@/api/queryKeys";
 import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Badge, Banner, Button, Card, CardSkeletons, ErrorState, SectionHeader, TextField, type BadgeTone, type BannerTone } from "@/components/ui";
-import { colors, spacing } from "@/design";
+import { colors, spacing, useScaleWithText } from "@/design";
 import { AdminScreen } from "@/features/admin/AdminScreen";
 
 const JOB_LABELS: Record<string, string> = {
@@ -240,11 +240,12 @@ function IntegrationCard({ icon, name, role, status, children }: { icon: keyof t
 }
 
 function Rows({ rows }: { rows: [string, string][] }) {
+  const scaled = useScaleWithText();
   return (
     <View style={styles.rows}>
       {rows.map(([label, value]) => (
         <View key={label} style={styles.row}>
-          <AppText variant="meta" tone="muted" style={styles.rowLabel}>
+          <AppText variant="meta" tone="muted" style={{ width: scaled(110) }}>
             {label}
           </AppText>
           <AppText variant="callout" style={styles.flex}>
@@ -331,7 +332,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   rows: { gap: spacing.xs },
   row: { flexDirection: "row", gap: spacing.sm },
-  rowLabel: { width: 110 },
   tool: { gap: spacing.xs, paddingBottom: spacing.sm },
   action: { gap: spacing.sm },
 });
