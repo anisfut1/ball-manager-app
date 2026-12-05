@@ -95,6 +95,7 @@ Repères : 375 pt en texte ×1 → `inline` (119 pt) ; 375 pt en texte ×1,6 →
 - Constaté sur simulateur après la passe 2 : `KeyboardAvoidingRoot` seul ne suffit pas, le bouton d'envoi reste caché, car le décalage entre le haut de l'écran et le haut de l'écran de l'app n'est pas compté. Correction :
   - `KeyboardAvoidingRoot` mesure lui-même sa position verticale dans la fenêtre (`measureInWindow` au `onLayout`) et l'utilise comme `keyboardVerticalOffset`. Aucune dépendance à la barre de titre ni à un module interne d'`expo-router`. Dans une feuille (`Sheet`, plein écran), la position vaut 0 : comportement inchangé ;
   - `nouvelle.tsx` : quand le clavier est affiché et que le champ « Message au coordinateur (facultatif) » a le focus, la zone défilante amène ce champ entier au-dessus du pied. Le pied et le bouton d'envoi ne changent pas de place.
+- Pied de `nouvelle.tsx` : le bouton d'envoi peut rétrécir (`flexShrink: 1`, passé par `style` à l'appel) pour que son libellé passe sur deux lignes en texte agrandi au lieu de déborder. Le bouton « Retour » ne change pas. Correction locale : c'est le seul pied de l'app avec deux boutons sur une ligne. `Button` lui-même ne change pas, pour ne pas risquer d'écraser des boutons ailleurs.
 - Option écartée : déplacer le bouton d'envoi dans la zone défilante. Il changerait de place en texte standard, à toutes les étapes.
 
 ## Hors périmètre
