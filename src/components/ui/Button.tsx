@@ -52,7 +52,7 @@ export function Button({ label, variant = "primary", size = "md", icon, loading 
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: TOUCH_TARGET, paddingHorizontal: spacing.lg, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
+  base: { minHeight: TOUCH_TARGET, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   large: { minHeight: 48 },
   full: { alignSelf: "stretch" },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },

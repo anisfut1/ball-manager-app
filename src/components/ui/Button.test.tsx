@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { TOUCH_TARGET } from "@/design";
 import { Button } from "./Button";
 
 describe("Button : comportement", () => {
@@ -42,5 +43,19 @@ describe("Button : libellé long (US-01)", () => {
     await render(<Button label={SENTINEL} />);
     expect(screen.getByRole("button", { name: SENTINEL }).props.accessibilityLabel).toBe(SENTINEL);
     expect(screen.getByText(SENTINEL)).toBeTruthy();
+  });
+});
+
+describe("Button : marge verticale (US-01)", () => {
+  const styleOf = (name: string) => StyleSheet.flatten(screen.getByRole("button", { name }).props.style);
+
+  it("garde le texte à 8 des bords, avec la hauteur minimale tactile", async () => {
+    await render(<Button label="Envoyer" />);
+    expect(styleOf("Envoyer")).toMatchObject({ paddingVertical: 8, minHeight: TOUCH_TARGET });
+  });
+
+  it("garde une hauteur minimale de 48 en grande taille", async () => {
+    await render(<Button label="Envoyer" size="lg" />);
+    expect(styleOf("Envoyer")).toMatchObject({ paddingVertical: 8, minHeight: 48 });
   });
 });
