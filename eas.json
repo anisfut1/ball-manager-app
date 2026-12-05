@@ -7,7 +7,7 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "ios": { "simulator": false },
+      "ios": { "simulator": false, "image": "sdk-57" },
       "env": {
         "APP_VARIANT": "development",
         "EXPO_PUBLIC_API_URL": "https://club-manager-api-two.vercel.app",
@@ -16,6 +16,7 @@
     },
     "preview": {
       "distribution": "internal",
+      "ios": { "image": "sdk-57" },
       "env": {
         "APP_VARIANT": "preview",
         "EXPO_PUBLIC_API_URL": "https://club-manager-api-two.vercel.app",
@@ -24,6 +25,7 @@
     },
     "production": {
       "autoIncrement": true,
+      "ios": { "image": "sdk-57" },
       "env": {
         "APP_VARIANT": "production",
         "EXPO_PUBLIC_API_URL": "https://club-manager-api-two.vercel.app",
