@@ -8,6 +8,7 @@ import { queryKeys } from "@/api/queryKeys";
 import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Avatar, Badge, Banner, Button, Card, CardSkeletons, ChoiceGroup, EmptyState, ListRow, Screen, SectionHeader, Sheet, TextField, type BadgeTone, type Choice } from "@/components/ui";
 import { spacing } from "@/design";
+import { cleanAddress } from "@/features/directions/build-directions-url";
 import { GymAddressLink } from "@/features/directions/GymAddressLink";
 import { ActionItem } from "@/features/home/ActionCards";
 import { actionKey } from "@/features/home/action-center-model";
@@ -50,9 +51,13 @@ export default function TrainingScreen() {
         upcoming ? (
           <Card>
             <AppText variant="headline">{upcoming.title}</AppText>
-            <AppText variant="callout" tone="muted">
-              {upcoming.location ?? ""}
-            </AppText>
+            {upcoming.location && cleanAddress(upcoming.locationAddress) ? (
+              <GymAddressLink label={upcoming.location} address={upcoming.locationAddress} />
+            ) : (
+              <AppText variant="callout" tone="muted">
+                {upcoming.location ?? ""}
+              </AppText>
+            )}
           </Card>
         ) : (
           <EmptyState icon="calendar-outline" title="Séance introuvable" message="Elle a peut-être été déplacée ou supprimée. Consulte le planning." />
@@ -104,8 +109,13 @@ function CoachTraining({ data, as }: { data: TrainingDetailDto; as: string }) {
           {t.team.name}
         </AppText>
         <AppText variant="title">{`${formatLongDay(t.startsAt, tz)} · ${formatTime(t.startsAt, tz)}–${formatTime(t.endsAt, tz)}`}</AppText>
-        {t.location.label ? <AppText variant="callout" tone="muted">{t.location.label}</AppText> : null}
-        <GymAddressLink label={t.location.address ?? ""} address={t.location.address} />
+        {t.location.label ? (
+          cleanAddress(t.location.address) ? (
+            <GymAddressLink label={t.location.label} address={t.location.address} />
+          ) : (
+            <AppText variant="callout" tone="muted">{t.location.label}</AppText>
+          )
+        ) : null}
         {t.status === "cancelled" ? <Badge tone="danger" label={t.cancelReason ? `Annulé · ${t.cancelReason}` : "Annulé"} /> : null}
         {t.isModified ? <Badge tone="info" label="Séance modifiée" /> : null}
         {c ? <AppText variant="callout">{`${c.present} présent·e·s · ${c.absent} absent·e·s · ${c.uncertain} incertain·e·s · ${c.noResponse} sans réponse`}</AppText> : null}
