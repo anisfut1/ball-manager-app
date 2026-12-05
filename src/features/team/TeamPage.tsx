@@ -8,6 +8,7 @@ import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Avatar, Badge, Card, CardSkeletons, EmptyState, ErrorState, SegmentedControl } from "@/components/ui";
 import { colors, radius, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
+import { cleanAddress } from "@/features/directions/build-directions-url";
 import { GymAddressLink } from "@/features/directions/GymAddressLink";
 import { WeekPlanning } from "@/features/planning/WeekPlanning";
 import { attendanceLabel, convocationSummary, locationLabel, relativeDay, shortDateTime, timeOf } from "@/features/team-life/web-labels";
@@ -107,9 +108,13 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
                 {m.venueName ? (
                   <View style={styles.inline}>
                     <Ionicons name="location-outline" size={14} color={colors.muted} />
-                    <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
-                      {m.venueName}
-                    </AppText>
+                    {cleanAddress(m.venueAddress) ? (
+                      <GymAddressLink label={m.venueName} address={m.venueAddress} variant="meta" numberOfLines={1} style={[styles.flex, styles.venueLink]} />
+                    ) : (
+                      <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
+                        {m.venueName}
+                      </AppText>
+                    )}
                   </View>
                 ) : null}
               </View>
@@ -144,12 +149,15 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
               {locationLabel(t.location) ? (
                 <View style={styles.inline}>
                   <Ionicons name="location-outline" size={14} color={colors.muted} />
-                  <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
-                    {locationLabel(t.location)}
-                  </AppText>
+                  {cleanAddress(t.location.address) ? (
+                    <GymAddressLink label={locationLabel(t.location)!} address={t.location.address} variant="meta" numberOfLines={1} style={[styles.flex, styles.venueLink]} />
+                  ) : (
+                    <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
+                      {locationLabel(t.location)}
+                    </AppText>
+                  )}
                 </View>
               ) : null}
-              <GymAddressLink label={t.location.address ?? ""} address={t.location.address} variant="meta" />
             </View>
             {t.counts ? (
               <View style={styles.note}>
@@ -237,6 +245,8 @@ const styles = StyleSheet.create({
   badges: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   inline: { flexDirection: "row", alignItems: "center", gap: spacing.xs, flexShrink: 1 },
   flex: { flex: 1, flexShrink: 1 },
+  // Dans une ligne avec icône : le lien reste centré comme le texte qu'il remplace.
+  venueLink: { alignSelf: "center" },
   note: { borderRadius: radius.md, backgroundColor: colors.surfaceMuted, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   link: { alignSelf: "flex-start" },
   coaches: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
