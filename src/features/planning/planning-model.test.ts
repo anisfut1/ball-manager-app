@@ -1,7 +1,7 @@
 import type { PlanningEvent } from "@/api/endpoints/teamLife";
 import { firstUpcomingIndex, groupByDay } from "./planning-model";
 
-const ev = (kind: "MATCH" | "TRAINING", id: string, startsAt: string): PlanningEvent => ({ kind, id, team: { id: "t", name: "U15F" }, startsAt, endsAt: null, title: id, isHome: true, location: null, status: "scheduled" });
+const ev = (kind: "MATCH" | "TRAINING", id: string, startsAt: string): PlanningEvent => ({ kind, id, team: { id: "t", name: "U15F" }, startsAt, endsAt: null, title: id, isHome: true, location: null, locationAddress: null, status: "scheduled" });
 
 describe("planning", () => {
   const events = [ev("MATCH", "m1", "2026-10-17T16:00:00Z"), ev("TRAINING", "o2", "2026-10-15T17:00:00Z"), ev("TRAINING", "o3", "2026-10-17T22:30:00Z")];
