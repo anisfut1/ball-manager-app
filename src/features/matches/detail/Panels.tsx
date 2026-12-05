@@ -6,6 +6,7 @@ import { AppText, Badge, Banner, Card, EmptyState } from "@/components/ui";
 import { colors, radius, spacing } from "@/design";
 import { cleanAddress } from "@/features/directions/build-directions-url";
 import { GymAddressLink } from "@/features/directions/GymAddressLink";
+import { resolveVenueLinkLabel } from "@/features/directions/resolve-venue-link-label";
 import { ClubBadge } from "@/features/onboarding/ClubBadge";
 import { DOCUMENT_TYPE_LABELS, EMARQUE_STATUS, MATCH_STATUS_LABELS, REFEREE_ROLE_LABELS, TABLE_OFFICIAL_ROLE_LABELS, personName } from "./labels";
 import { PlayerStatCards } from "./PlayerStatCards";
@@ -42,7 +43,7 @@ export function InformationsPanel({ match, home, away }: { match: MatchDetailsDt
   const rows = [
     ["Rencontre", `N° ${match.numero ?? "?"}`],
     ["Journée", match.journee ?? "—"],
-    ["Lieu", match.venueLabel ?? "À confirmer"],
+    ["Lieu", resolveVenueLinkLabel(match.venueLabel, match.venueAddress) ?? match.venueLabel ?? "À confirmer"],
     ["Score", match.scoreHome !== null && match.scoreAway !== null ? `${home.name} ${match.scoreHome} - ${match.scoreAway} ${away.name}` : "Non disponible"],
     ["Statut", MATCH_STATUS_LABELS[match.status] ?? match.status],
   ];
