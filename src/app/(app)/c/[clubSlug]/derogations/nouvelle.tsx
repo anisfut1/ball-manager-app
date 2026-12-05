@@ -106,7 +106,7 @@ function Wizard({ as, context, initialMatchId }: { as: string; context: Derogati
     <KeyboardAvoidingRoot style={styles.root}>
       <ScrollView
         ref={scroll}
-        // Le type de la propriété oublie qu'une ref React démarre à `null`.
+        // Conversion obligée : la propriété exige `RefObject<View>`, qu'aucune ref démarrant à `null` ne déclare.
         innerViewRef={content as RefObject<View>}
         onLayout={(event) => {
           viewportHeight.current = event.nativeEvent.layout.height;
