@@ -4,6 +4,8 @@ import type { MatchDetailsDto } from "@/api/endpoints/teamLife";
 import type { Dto } from "@/api/types";
 import { AppText, Badge, Banner, Card, EmptyState } from "@/components/ui";
 import { colors, radius, spacing } from "@/design";
+import { cleanAddress } from "@/features/directions/build-directions-url";
+import { GymAddressLink } from "@/features/directions/GymAddressLink";
 import { ClubBadge } from "@/features/onboarding/ClubBadge";
 import { DOCUMENT_TYPE_LABELS, EMARQUE_STATUS, MATCH_STATUS_LABELS, REFEREE_ROLE_LABELS, TABLE_OFFICIAL_ROLE_LABELS, personName } from "./labels";
 import { PlayerStatCards } from "./PlayerStatCards";
@@ -25,13 +27,13 @@ function Header({ icon, title, right }: { icon: keyof typeof Ionicons.glyphMap; 
   );
 }
 
-function DataRow({ label, value, first }: { label: string; value: string; first?: boolean }) {
+function DataRow({ label, value, first, address }: { label: string; value: string; first?: boolean; address?: string | null }) {
   return (
     <View style={[styles.data, !first && styles.sep]}>
       <AppText variant="meta" tone="muted">
         {label}
       </AppText>
-      <AppText variant="body">{value}</AppText>
+      {cleanAddress(address) ? <GymAddressLink label={value} address={address} variant="body" /> : <AppText variant="body">{value}</AppText>}
     </View>
   );
 }
@@ -49,7 +51,7 @@ export function InformationsPanel({ match, home, away }: { match: MatchDetailsDt
       <Header icon="information-circle-outline" title="Informations" />
       <View>
         {rows.map(([label, value], i) => (
-          <DataRow key={label} label={label} value={value} first={i === 0} />
+          <DataRow key={label} label={label} value={value} first={i === 0} address={label === "Lieu" ? match.venueAddress : undefined} />
         ))}
       </View>
     </Card>
