@@ -99,6 +99,13 @@ Cocher « Connexion requise », laisser identifiant / mot de passe vides, et col
 
 Accueil « À faire », match + convocation, planning, entraînement, profil (plusieurs enfants), notification verrouillée, builder de convocation, bienvenue — sur le club de démo.
 
+## Image de build iOS (iOS 27)
+
+- **Pourquoi :** un build fait avec Xcode 27 ne se lance pas correctement sur iOS 27 sans le cycle de vie « scène » de UIKit, que SDK 57 n'active pas par défaut. `eas.json` fixe donc l'image `sdk-57` (Xcode 26.6) sur tous les profils. Sources : [images EAS](https://docs.expo.dev/build-reference/infrastructure/), [notes SDK 57](https://expo.dev/changelog/sdk-57).
+- **Règle :** les builds envoyés à TestFlight ou à l'App Store passent par EAS. Ne jamais publier un build fait sur un Mac avec Xcode 27.
+- **Contrôle :** dans les journaux d'un build EAS, la section « Spin up build environment » doit montrer Xcode 26.6.
+- **Quand retirer :** à la montée vers Expo SDK 58, qui inclut les scènes : retirer l'image fixe **et** le test `src/config/eas-build-image.test.ts`.
+
 ## Divers
 
 Resend : suivi des clics **désactivé** (sinon les liens email n'ouvrent pas l'app). `NEXT_PUBLIC_APP_STORE_ID` (web) après publication pour le Smart App Banner. EAS Submit prêt (`eas.json`), **aucune soumission effectuée**.
