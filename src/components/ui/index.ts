@@ -12,5 +12,6 @@ export { ListRow } from "./ListRow";
 export { SectionHeader } from "./SectionHeader";
 export { ActionCard } from "./ActionCard";
 export { Sheet } from "./Sheet";
+export { KeyboardAvoidingRoot } from "./KeyboardAvoidingRoot";
 export { Banner, type BannerTone } from "./Banner";
 export { TextField } from "./TextField";
