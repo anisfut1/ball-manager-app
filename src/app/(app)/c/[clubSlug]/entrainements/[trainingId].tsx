@@ -8,6 +8,7 @@ import { queryKeys } from "@/api/queryKeys";
 import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Avatar, Badge, Banner, Button, Card, CardSkeletons, ChoiceGroup, EmptyState, ListRow, Screen, SectionHeader, Sheet, TextField, type BadgeTone, type Choice } from "@/components/ui";
 import { spacing } from "@/design";
+import { GymAddressLink } from "@/features/directions/GymAddressLink";
 import { ActionItem } from "@/features/home/ActionCards";
 import { actionKey } from "@/features/home/action-center-model";
 import { useActionCenter, useAnswer } from "@/features/home/useActionCenter";
@@ -104,6 +105,7 @@ function CoachTraining({ data, as }: { data: TrainingDetailDto; as: string }) {
         </AppText>
         <AppText variant="title">{`${formatLongDay(t.startsAt, tz)} · ${formatTime(t.startsAt, tz)}–${formatTime(t.endsAt, tz)}`}</AppText>
         {t.location.label ? <AppText variant="callout" tone="muted">{t.location.label}</AppText> : null}
+        <GymAddressLink address={t.location.address} />
         {t.status === "cancelled" ? <Badge tone="danger" label={t.cancelReason ? `Annulé · ${t.cancelReason}` : "Annulé"} /> : null}
         {t.isModified ? <Badge tone="info" label="Séance modifiée" /> : null}
         {c ? <AppText variant="callout">{`${c.present} présent·e·s · ${c.absent} absent·e·s · ${c.uncertain} incertain·e·s · ${c.noResponse} sans réponse`}</AppText> : null}
