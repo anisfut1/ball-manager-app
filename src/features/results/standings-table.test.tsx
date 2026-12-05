@@ -60,6 +60,17 @@ describe("Classement d'une poule : disposition selon la taille du texte (US-04)"
     expect(parentOf("28")).toBe(rowOf(LONG_NAME));
   });
 
+  // À 375, le nom garde 88 jusqu'à l'échelle 207 / 176 ≈ 1,176 : 1,1 reste sur une ligne.
+  it("375 en texte ×1,1 : encore une ligne, colonnes élargies avec le texte", async () => {
+    mockFontScale = 1.1;
+    await render(<StandingsTable pool={POOL} clubLogoUrl={null} />);
+    expect(parentOf("28")).toBe(rowOf(LONG_NAME));
+    expect(widthOf("+/-")).toBeCloseTo(38 * 1.1);
+    expect(widthOf("+312")).toBeCloseTo(38 * 1.1);
+    expect(widthOf("28")).toBeCloseTo(28 * 1.1);
+    expect(widthOf("#")).toBeCloseTo(26 * 1.1);
+  });
+
   it("375 en texte ×1,6 : nom sur sa ligne, chiffres élargis alignés à droite sur la suivante", async () => {
     mockFontScale = 1.6;
     await render(<StandingsTable pool={POOL} clubLogoUrl={null} />);

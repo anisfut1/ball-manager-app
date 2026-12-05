@@ -16,8 +16,8 @@ export function StandingsTable({ pool, clubLogoUrl }: { pool: PoolStandingsDto; 
   const { width, fontScale } = useWindowDimensions();
   // Texte agrandi et écran étroit : le nom n'aurait plus de place à côté des chiffres.
   const stacked = standingsLayout(width, fontScale) === "stacked";
-  // Les colonnes ne s'élargissent que sur deux lignes : la disposition sur une ligne ne change pas.
-  const column = (base: number) => (stacked ? { width: scaleWithText(base, fontScale) } : undefined);
+  // Les colonnes de chiffres suivent la taille du texte, sur une ligne comme sur deux.
+  const column = (base: number) => ({ width: scaleWithText(base, fontScale) });
   const updatedAt = pool.updatedAt ? new Date(pool.updatedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" }) : null;
 
   const headPos = (
@@ -133,9 +133,9 @@ const styles = StyleSheet.create({
   figures: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.xs },
   head: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  pos: { width: STANDINGS_COLUMNS.pos, textAlign: "center", fontVariant: ["tabular-nums"] },
+  pos: { textAlign: "center", fontVariant: ["tabular-nums"] },
   team: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  num: { width: STANDINGS_COLUMNS.num, textAlign: "right", fontVariant: ["tabular-nums"] },
-  diff: { width: STANDINGS_COLUMNS.diff, textAlign: "right", fontVariant: ["tabular-nums"] },
+  num: { textAlign: "right", fontVariant: ["tabular-nums"] },
+  diff: { textAlign: "right", fontVariant: ["tabular-nums"] },
   footer: { padding: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });
