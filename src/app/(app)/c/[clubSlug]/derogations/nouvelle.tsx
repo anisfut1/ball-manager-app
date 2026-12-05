@@ -223,7 +223,7 @@ function Wizard({ as, context, initialMatchId }: { as: string; context: Derogati
           <Button label="Retour" variant="ghost" icon={<Ionicons name="arrow-back" size={18} color={colors.foreground} />} onPress={() => go((step - 1) as Step)} />
           {step === 1 ? <Button label="Voir les créneaux" disabled={!date} onPress={() => go(2)} /> : null}
           {step === 2 ? <Button label={slot ? `Continuer avec ${slot.localStart}` : "Choisis un créneau"} disabled={!slot} onPress={() => go(3)} /> : null}
-          {step === 3 ? <Button label="Envoyer la demande" loading={sending} disabled={!context.coordinatorsConfigured || (askName && !requesterName.trim())} onPress={() => void send()} /> : null}
+          {step === 3 ? <Button label="Envoyer la demande" loading={sending} disabled={!context.coordinatorsConfigured || (askName && !requesterName.trim())} onPress={() => void send()} style={styles.sendButton} /> : null}
         </View>
       ) : null}
     </KeyboardAvoidingRoot>
@@ -280,5 +280,6 @@ const styles = StyleSheet.create({
   matchRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 64, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised },
   dashed: { borderStyle: "dashed", backgroundColor: colors.surface },
   summary: { gap: 2 },
+  sendButton: { flexShrink: 1 },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.background },
 });
