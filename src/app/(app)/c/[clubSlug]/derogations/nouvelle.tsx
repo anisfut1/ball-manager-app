@@ -7,7 +7,7 @@ import { derogationsApi, type DerogationContextDto } from "@/api/endpoints/derog
 import { ApiError, humanMessage } from "@/api/errors";
 import { queryKeys } from "@/api/queryKeys";
 import { useActiveClub } from "@/auth/SessionProvider";
-import { AppText, Banner, Button, Card, CardSkeletons, EmptyState, ErrorState, TextField } from "@/components/ui";
+import { AppText, Banner, Button, Card, CardSkeletons, EmptyState, ErrorState, KeyboardAvoidingRoot, TextField } from "@/components/ui";
 import { colors, radius, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { AWAY_NOTICE, formatDayLongCapitalized, formatShortDateTime, NO_COORDINATOR_MESSAGE, PENDING_WARNING } from "@/features/derogations/labels";
@@ -101,7 +101,7 @@ function Wizard({ as, context, initialMatchId }: { as: string; context: Derogati
   }
 
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingRoot style={styles.root}>
       <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <AppText variant="callout" tone="muted">
           Choisis le match, la nouvelle date et un créneau libre : le coordinateur du club reçoit ta demande.
@@ -214,7 +214,7 @@ function Wizard({ as, context, initialMatchId }: { as: string; context: Derogati
           {step === 3 ? <Button label="Envoyer la demande" loading={sending} disabled={!context.coordinatorsConfigured || (askName && !requesterName.trim())} onPress={() => void send()} /> : null}
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingRoot>
   );
 }
 
