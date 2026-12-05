@@ -149,7 +149,7 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
                   </AppText>
                 </View>
               ) : null}
-              <GymAddressLink address={t.location.address} variant="meta" />
+              <GymAddressLink label={t.location.address ?? ""} address={t.location.address} variant="meta" />
             </View>
             {t.counts ? (
               <View style={styles.note}>

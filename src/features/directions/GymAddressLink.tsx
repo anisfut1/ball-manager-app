@@ -9,13 +9,17 @@ import { openDirections } from "./open-directions";
 const APP_LABELS: Record<DirectionsApp, string> = { apple: "Plans", google: "Google Maps", waze: "Waze" };
 
 interface GymAddressLinkProps {
+  /** Texte affiché (le lieu tel que l'écran le montre déjà). */
+  label: string;
+  /** Cible de l'itinéraire. */
   address: string | null | undefined;
   variant?: TypographyVariant;
   style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
 }
 
-/** Adresse d'un gymnase, cliquable pour lancer l'itinéraire. Sans adresse : rien. */
-export function GymAddressLink({ address, variant = "callout", style }: GymAddressLinkProps) {
+/** Lieu cliquable : l'itinéraire part de l'adresse. Sans adresse : rien, l'appelant garde son rendu. */
+export function GymAddressLink({ label, address, variant = "callout", style, numberOfLines }: GymAddressLinkProps) {
   const accent = useClubAccent();
   const cleaned = cleanAddress(address);
   if (!cleaned) return null;
@@ -41,12 +45,13 @@ export function GymAddressLink({ address, variant = "callout", style }: GymAddre
       variant={variant}
       color={accent.text}
       accessibilityRole="link"
-      accessibilityLabel={`Itinéraire vers ${cleaned}`}
+      accessibilityLabel={`Itinéraire vers ${label}`}
       accessibilityHint={Platform.OS === "ios" ? "Choisir Plans, Google Maps ou Waze" : "Choisir Google Maps ou Waze"}
       onPress={choose}
       style={[styles.link, style]}
+      numberOfLines={numberOfLines}
     >
-      {cleaned}
+      {label}
     </AppText>
   );
 }

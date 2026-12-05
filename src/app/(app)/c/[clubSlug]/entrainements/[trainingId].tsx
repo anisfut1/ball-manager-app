@@ -105,7 +105,7 @@ function CoachTraining({ data, as }: { data: TrainingDetailDto; as: string }) {
         </AppText>
         <AppText variant="title">{`${formatLongDay(t.startsAt, tz)} · ${formatTime(t.startsAt, tz)}–${formatTime(t.endsAt, tz)}`}</AppText>
         {t.location.label ? <AppText variant="callout" tone="muted">{t.location.label}</AppText> : null}
-        <GymAddressLink address={t.location.address} />
+        <GymAddressLink label={t.location.address ?? ""} address={t.location.address} />
         {t.status === "cancelled" ? <Badge tone="danger" label={t.cancelReason ? `Annulé · ${t.cancelReason}` : "Annulé"} /> : null}
         {t.isModified ? <Badge tone="info" label="Séance modifiée" /> : null}
         {c ? <AppText variant="callout">{`${c.present} présent·e·s · ${c.absent} absent·e·s · ${c.uncertain} incertain·e·s · ${c.noResponse} sans réponse`}</AppText> : null}
