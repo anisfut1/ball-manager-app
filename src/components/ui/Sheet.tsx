@@ -1,9 +1,10 @@
-import { AccessibilityInfo, findNodeHandle, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, findNodeHandle, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEffect, useRef, type ReactNode } from "react";
 import { colors, radius, spacing } from "@/design";
 import { AppText } from "./AppText";
 import { Button } from "./Button";
+import { KeyboardAvoidingRoot } from "./KeyboardAvoidingRoot";
 
 /** Feuille modale native (présentée par le bas). */
 export function Sheet({ visible, title, onClose, children, focusTitle = false }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; /** VoiceOver : place le focus sur le titre à l'ouverture. */ focusTitle?: boolean }) {
@@ -20,7 +21,7 @@ export function Sheet({ visible, title, onClose, children, focusTitle = false }:
   }, [visible, focusTitle]);
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingRoot style={styles.root}>
         <View style={styles.header}>
           <View ref={titleRef} accessible={focusTitle || undefined} accessibilityRole={focusTitle ? "header" : undefined} style={styles.title}>
             <AppText variant="headline" accessibilityRole="header">
@@ -32,7 +33,7 @@ export function Sheet({ visible, title, onClose, children, focusTitle = false }:
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + spacing.xxl }]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingRoot>
     </Modal>
   );
 }

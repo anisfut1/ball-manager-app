@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +7,7 @@ import { derogationsApi, type DerogationContextDto } from "@/api/endpoints/derog
 import { ApiError, humanMessage } from "@/api/errors";
 import { queryKeys } from "@/api/queryKeys";
 import { useActiveClub } from "@/auth/SessionProvider";
-import { AppText, Banner, Button, Card, CardSkeletons, EmptyState, ErrorState, TextField } from "@/components/ui";
+import { AppText, Banner, Button, Card, CardSkeletons, EmptyState, ErrorState, KeyboardAvoidingRoot, TextField } from "@/components/ui";
 import { colors, radius, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { AWAY_NOTICE, formatDayLongCapitalized, formatShortDateTime, NO_COORDINATOR_MESSAGE, PENDING_WARNING } from "@/features/derogations/labels";
@@ -51,6 +51,8 @@ function Wizard({ as, context, initialMatchId }: { as: string; context: Derogati
   const accent = useClubAccent();
   const queryClient = useQueryClient();
   const scroll = useRef<ScrollView>(null);
+  const content = useRef<View>(null);
+  const viewportHeight = useRef(0);
   const initial = context.eligibleMatches.find((m) => m.id === initialMatchId && !m.activeRequestId) ?? null;
   const [step, setStep] = useState<Step>(initial ? 1 : 0);
   const [matchId, setMatchId] = useState<string | null>(initial?.id ?? null);
@@ -101,8 +103,18 @@ function Wizard({ as, context, initialMatchId }: { as: string; context: Derogati
   }
 
   return (
-    <View style={styles.root}>
-      <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingRoot style={styles.root}>
+      <ScrollView
+        ref={scroll}
+        // Conversion obligée : la propriété exige `RefObject<View>`, qu'aucune ref démarrant à `null` ne déclare.
+        innerViewRef={content as RefObject<View>}
+        onLayout={(event) => {
+          viewportHeight.current = event.nativeEvent.layout.height;
+        }}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         <AppText variant="callout" tone="muted">
           Choisis le match, la nouvelle date et un créneau libre : le coordinateur du club reçoit ta demande.
         </AppText>
@@ -200,7 +212,7 @@ function Wizard({ as, context, initialMatchId }: { as: string; context: Derogati
               {slot.warnings.length > 0 ? <Banner tone="warning" message={PENDING_WARNING} /> : null}
             </Card>
             {askName ? <TextField label="Ton prénom" hint="Affiché au coordinateur : « Demande formulée par … »." value={requesterName} onChangeText={setRequesterName} maxLength={80} autoComplete="given-name" /> : null}
-            <TextField label="Message au coordinateur (facultatif)" hint="Ex. : la salle est libre ce jour-là, l'adversaire est d'accord…" value={comment} onChangeText={setComment} multiline maxLength={3000} />
+            <CoordinatorMessage scroll={scroll} content={content} viewportHeight={viewportHeight} value={comment} onChangeText={setComment} />
             <Banner tone="info" message="La demande part au coordinateur du club, qui s'occupe des démarches officielles. Le calendrier officiel n'est pas modifié automatiquement." />
           </View>
         ) : null}
@@ -211,9 +223,36 @@ function Wizard({ as, context, initialMatchId }: { as: string; context: Derogati
           <Button label="Retour" variant="ghost" icon={<Ionicons name="arrow-back" size={18} color={colors.foreground} />} onPress={() => go((step - 1) as Step)} />
           {step === 1 ? <Button label="Voir les créneaux" disabled={!date} onPress={() => go(2)} /> : null}
           {step === 2 ? <Button label={slot ? `Continuer avec ${slot.localStart}` : "Choisis un créneau"} disabled={!slot} onPress={() => go(3)} /> : null}
-          {step === 3 ? <Button label="Envoyer la demande" loading={sending} disabled={!context.coordinatorsConfigured || (askName && !requesterName.trim())} onPress={() => void send()} /> : null}
+          {step === 3 ? <Button label="Envoyer la demande" loading={sending} disabled={!context.coordinatorsConfigured || (askName && !requesterName.trim())} onPress={() => void send()} style={styles.sendButton} /> : null}
         </View>
       ) : null}
+    </KeyboardAvoidingRoot>
+  );
+}
+
+/** Message au coordinateur : clavier affiché, le champ entier est amené au-dessus du pied. */
+function CoordinatorMessage({ scroll, content, viewportHeight, value, onChangeText }: { scroll: RefObject<ScrollView | null>; content: RefObject<View | null>; viewportHeight: RefObject<number>; value: string; onChangeText: (value: string) => void }) {
+  const field = useRef<View>(null);
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) return;
+    const reveal = () => {
+      if (!content.current) return;
+      field.current?.measureLayout(content.current, (_x, y, _width, height) => {
+        const bottomAligned = y + height + spacing.md - viewportHeight.current;
+        // Champ plus haut que la zone visible : on garde son début.
+        scroll.current?.scrollTo({ y: Math.max(0, Math.min(bottomAligned, y - spacing.md)), animated: true });
+      });
+    };
+    if (Keyboard.isVisible()) reveal();
+    const subscription = Keyboard.addListener("keyboardDidShow", reveal);
+    return () => subscription.remove();
+  }, [focused, scroll, content, viewportHeight]);
+
+  return (
+    <View ref={field} collapsable={false}>
+      <TextField label="Message au coordinateur (facultatif)" hint="Ex. : la salle est libre ce jour-là, l'adversaire est d'accord…" value={value} onChangeText={onChangeText} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} multiline maxLength={3000} />
     </View>
   );
 }
@@ -241,5 +280,6 @@ const styles = StyleSheet.create({
   matchRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 64, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised },
   dashed: { borderStyle: "dashed", backgroundColor: colors.surface },
   summary: { gap: 2 },
+  sendButton: { flexShrink: 1 },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.background },
 });

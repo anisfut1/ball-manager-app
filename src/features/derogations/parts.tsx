@@ -126,7 +126,7 @@ export function RequestCard({ request: r, manager, timezone, now, onPress }: { r
 }
 
 const styles = StyleSheet.create({
-  chip: { height: 24, paddingHorizontal: spacing.sm, borderRadius: 6, justifyContent: "center" },
+  chip: { minHeight: 24, paddingVertical: spacing.xxs, paddingHorizontal: spacing.sm, borderRadius: 6, justifyContent: "center" },
   bold: { fontWeight: "600" },
   inline: { flexDirection: "row", alignItems: "center", gap: 4 },
   headline: { gap: 4 },

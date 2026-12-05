@@ -9,7 +9,7 @@ import { queryKeys } from "@/api/queryKeys";
 import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Button, Card, CardSkeletons, ErrorState, SegmentedControl } from "@/components/ui";
 import { env } from "@/config/env";
-import { colors, radius, spacing } from "@/design";
+import { colors, radius, spacing, useScaleWithText } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { AdminScreen } from "@/features/admin/AdminScreen";
 import { buildBookingGrid, monthKey, monthLabel, monthRange, parseBookingMonth, shiftMonth, shortVenue } from "@/features/admin/venue-booking";
@@ -29,6 +29,7 @@ export default function AdminVenueBookingScreen() {
   const club = useActiveClub();
   const slug = club.clubSlug;
   const accent = useClubAccent();
+  const scaled = useScaleWithText();
   const [shown, setShown] = useState(() => parseBookingMonth(undefined, club.timezone, new Date()));
   const [scope, setScope] = useState<"home" | "all">("home");
   const key = monthKey(shown.year, shown.month);
@@ -98,7 +99,7 @@ export default function AdminVenueBookingScreen() {
                       ) : (
                         entries.map(({ team, cell }) => (
                           <View key={cell.matchId} style={styles.row}>
-                            <AppText variant="bodyStrong" style={styles.time}>
+                            <AppText variant="bodyStrong" style={[styles.time, { width: scaled(56) }]}>
                               {cell.time}
                             </AppText>
                             <View style={styles.flex}>
@@ -137,6 +138,6 @@ const styles = StyleSheet.create({
   newWeek: { marginTop: spacing.sm },
   day: { gap: spacing.sm },
   row: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" },
-  time: { width: 56, fontVariant: ["tabular-nums"] },
+  time: { fontVariant: ["tabular-nums"] },
   flex: { flex: 1 },
 });

@@ -189,7 +189,7 @@ function NavButton({ icon, label, disabled, onPress }: { icon: keyof typeof Ioni
 const styles = StyleSheet.create({
   chipBar: { marginHorizontal: -spacing.gutter, flexGrow: 0 },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.gutter },
-  chip: { height: 36, justifyContent: "center", paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised },
+  chip: { minHeight: 36, paddingVertical: spacing.xs, justifyContent: "center", paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised },
   chipText: { fontWeight: "600" },
   journee: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   journeeLabel: { flex: 1, gap: 2 },
