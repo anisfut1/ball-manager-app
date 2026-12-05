@@ -8,6 +8,7 @@ import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Avatar, Badge, Card, CardSkeletons, EmptyState, ErrorState, SegmentedControl } from "@/components/ui";
 import { colors, radius, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
+import { GymAddressLink } from "@/features/directions/GymAddressLink";
 import { WeekPlanning } from "@/features/planning/WeekPlanning";
 import { attendanceLabel, convocationSummary, locationLabel, relativeDay, shortDateTime, timeOf } from "@/features/team-life/web-labels";
 import { useRoles } from "@/features/roles/useRoles";
@@ -148,6 +149,7 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
                   </AppText>
                 </View>
               ) : null}
+              <GymAddressLink address={t.location.address} variant="meta" />
             </View>
             {t.counts ? (
               <View style={styles.note}>
