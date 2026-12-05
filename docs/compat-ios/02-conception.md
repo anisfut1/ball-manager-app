@@ -81,7 +81,7 @@ Colonnes concernées :
 - une fonction pure `standingsLayout(windowWidth, fontScale)` renvoie `"inline"` ou `"stacked"` ;
 - largeur du nom = largeur de l'écran − marges de l'écran et de la ligne − colonnes de chiffres élargies − espacements ;
 - si cette largeur est **inférieure à 88 pt** (logo de 30 pt + environ 58 pt de texte), la disposition est `"stacked"` ;
-- `"inline"` : rendu actuel, inchangé ;
+- `"inline"` : disposition actuelle sur une ligne. Les colonnes de chiffres suivent aussi la taille du texte (R2) : en texte standard, rendu inchangé ; dès le premier cran d'agrandissement, « +312 » n'est plus coupé (constaté en `extra-large` avant correction) ;
 - `"stacked"` : ligne 1 = rang, logo et nom sur toute la largeur ; ligne 2 = les colonnes de chiffres, alignées à droite. L'en-tête garde les intitulés des chiffres alignés sur la ligne 2.
 
 Repères : 375 pt en texte ×1 → `inline` (119 pt) ; 375 pt en texte ×1,6 → `stacked` (environ 13 pt).
@@ -92,6 +92,10 @@ Repères : 375 pt en texte ×1 → `inline` (119 pt) ; 375 pt en texte ×1,6 →
 - `src/app/(app)/c/[clubSlug]/derogations/nouvelle.tsx` : la même propriété sur son propre `ScrollView`.
 - Android ignore cette propriété : le système y gère déjà le clavier.
 - `nouvelle.tsx` a un pied fixe (bouton d'envoi) hors du `ScrollView` : le clavier le cache. On extrait le mécanisme déjà présent dans `Sheet.tsx` (`KeyboardAvoidingView` avec `behavior="padding"` sur iOS, rien sur Android) dans un composant partagé `KeyboardAvoidingRoot` (`src/components/ui/`). `Sheet.tsx` et `nouvelle.tsx` l'utilisent tous les deux. Le test de plateforme existe déjà : il est déplacé, pas ajouté.
+- Constaté sur simulateur après la passe 2 : `KeyboardAvoidingRoot` seul ne suffit pas, le bouton d'envoi reste caché, car le décalage entre le haut de l'écran et le haut de l'écran de l'app n'est pas compté. Correction :
+  - `KeyboardAvoidingRoot` mesure lui-même sa position verticale dans la fenêtre (`measureInWindow` au `onLayout`) et l'utilise comme `keyboardVerticalOffset`. Aucune dépendance à la barre de titre ni à un module interne d'`expo-router`. Dans une feuille (`Sheet`, plein écran), la position vaut 0 : comportement inchangé ;
+  - `nouvelle.tsx` : quand le clavier est affiché et que le champ « Message au coordinateur (facultatif) » a le focus, la zone défilante amène ce champ entier au-dessus du pied. Le pied et le bouton d'envoi ne changent pas de place.
+- Option écartée : déplacer le bouton d'envoi dans la zone défilante. Il changerait de place en texte standard, à toutes les étapes.
 
 ## Hors périmètre
 
