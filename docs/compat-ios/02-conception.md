@@ -1,6 +1,6 @@
 # ADR : confort d'usage sur les iPhone moins récents
 
-- **Statut :** validé par Rida le 2026-12-05. Remplace la version de phase 2.
+- **Statut :** validé par Rida le 2026-12-05. Remplace la version de phase 2. Révisé le 2026-12-05 après la première passe de code (classement d'une poule, séances passées, marges des boutons, grille horaire, pied de la nouvelle demande).
 - **Base :** [analyse](01-analyse.md). User stories : [03-user-stories.md](03-user-stories.md).
 
 ## Contexte
@@ -36,7 +36,7 @@
 | R2 | Une colonne de texte de largeur fixe grandit avec le texte, via `scaleWithText` (plafond ×1,6). |
 | R3 | Le libellé d'une action tient sur 2 lignes au plus, plutôt que d'être coupé par « … ». |
 | R4 | Aucun test de modèle, de version d'iOS ni de plateforme. |
-| R5 | En texte standard, le rendu ne change pas. |
+| R5 | En texte standard, le rendu ne change pas. Seule exception acceptée : un libellé de bouton qui était déjà coupé par « … » passe sur deux lignes. |
 
 ## Conception par lot
 
@@ -44,6 +44,7 @@
 
 - `src/components/ui/Button.tsx` : libellé sur 2 lignes au plus, centré.
 - `src/components/ui/SegmentedControl.tsx` : même règle.
+- `Button` : marge verticale `spacing.sm` (8 pt), pour que le texte sur deux lignes ne touche pas les bords. En texte standard, la hauteur ne change pas : 22 + 2 × 8 = 38 pt, sous le minimum de 44 pt (48 pt en taille `lg`).
 - Un libellé qui tient sur une ligne ne change pas.
 
 ### Lot 2 : hauteurs fixes (R1)
@@ -71,14 +72,26 @@ Colonnes concernées :
 - `src/app/(app)/c/[clubSlug]/admin/reservation-salle.tsx` : `time` (56) ;
 - `src/app/(app)/c/[clubSlug]/admin/integrations.tsx` : `rowLabel` (110) ;
 - `src/app/(app)/c/[clubSlug]/tables/index.tsx` : `timeBox` (64) ;
-- `src/app/(app)/c/[clubSlug]/entrainements/index.tsx` : `pastDay` (104) ;
-- `src/features/derogations/SlotPicker.tsx` : `ROW` (48) et la colonne des heures `scale` (48). Toutes les positions de la grille se déduisent déjà de `ROW` : elles suivent.
+- `src/features/derogations/SlotPicker.tsx` : `ROW` (48) et la colonne des heures `scale` (48). Toutes les positions de la grille se déduisent déjà de `ROW` : elles suivent. Le décalage vertical de l'étiquette d'heure (8 pt) suit aussi le texte (`scaled(8)`), pour que l'heure reste centrée sur sa ligne.
+
+#### Classement d'une poule : disposition sur deux lignes en texte agrandi
+
+Élargir les colonnes de chiffres ne laisse plus de place au nom de l'équipe (de 119 pt à environ 13 pt sur 375 pt en texte ×1,6). Règle :
+
+- une fonction pure `standingsLayout(windowWidth, fontScale)` renvoie `"inline"` ou `"stacked"` ;
+- largeur du nom = largeur de l'écran − marges de l'écran et de la ligne − colonnes de chiffres élargies − espacements ;
+- si cette largeur est **inférieure à 88 pt** (logo de 30 pt + environ 58 pt de texte), la disposition est `"stacked"` ;
+- `"inline"` : rendu actuel, inchangé ;
+- `"stacked"` : ligne 1 = rang, logo et nom sur toute la largeur ; ligne 2 = les colonnes de chiffres, alignées à droite. L'en-tête garde les intitulés des chiffres alignés sur la ligne 2.
+
+Repères : 375 pt en texte ×1 → `inline` (119 pt) ; 375 pt en texte ×1,6 → `stacked` (environ 13 pt).
 
 ### Lot 4 : clavier
 
 - `src/components/ui/Screen.tsx` : `automaticallyAdjustKeyboardInsets` activé par défaut sur le `ScrollView`, et désactivable par un écran qui le demande. L'écran remonte quand le clavier s'ouvre et revient à son état initial quand il se ferme.
 - `src/app/(app)/c/[clubSlug]/derogations/nouvelle.tsx` : la même propriété sur son propre `ScrollView`.
 - Android ignore cette propriété : le système y gère déjà le clavier.
+- `nouvelle.tsx` a un pied fixe (bouton d'envoi) hors du `ScrollView` : le clavier le cache. On extrait le mécanisme déjà présent dans `Sheet.tsx` (`KeyboardAvoidingView` avec `behavior="padding"` sur iOS, rien sur Android) dans un composant partagé `KeyboardAvoidingRoot` (`src/components/ui/`). `Sheet.tsx` et `nouvelle.tsx` l'utilisent tous les deux. Le test de plateforme existe déjà : il est déplacé, pas ajouté.
 
 ## Hors périmètre
 
@@ -88,6 +101,8 @@ Colonnes concernées :
 | Podium des tables de marque | tient à 375 pt d'après le calcul |
 | Longues listes (matchs, classement des tables, dérogations officielles) | ne se reproduisent que sur un iPhone réel : chantier séparé si un défaut est constaté |
 | Largeur de 320 pt | aucune source officielle ; référence 375 pt |
+| Colonne de date des séances passées (`entrainements/index.tsx`, `pastDay`) | l'élargir ne laisserait plus de place au texte d'assiduité ; la date passe à la ligne sans couper l'heure |
+| Titre du match dans les tables de marque | réduit de 113 à environ 75 pt en texte maximal ; à observer par Rida, corrigé seulement si des mots sont coupés |
 | iOS 27 et cycle de vie « scène » | chantier séparé |
 
 ## Stratégie de test
@@ -99,6 +114,7 @@ Colonnes concernées :
 - Lot 1 : le texte du libellé a `numberOfLines` à 2.
 - Lot 2 : le style aplati a `minHeight` et n'a pas de `height`.
 - Lot 3 : avec une échelle de texte simulée à 1 puis à 1,6, la largeur rendue d'une colonne vaut la base puis la base × 1,6.
+- Lot 3, classement : `standingsLayout` testée avec des valeurs sentinelles (375 × 1 → `inline` ; 375 × 1,6 → `stacked` ; 430 × 1 → `inline` ; valeur juste au-dessus et juste au-dessous du seuil de 88 pt) ; rendu `stacked` : nom, rang et 5 valeurs présents.
 - Lot 4 : le `ScrollView` de `Screen` a `automaticallyAdjustKeyboardInsets` à `true`, et un écran peut le passer à `false`.
 - Pas de tests de snapshot. Jest ne calcule pas la mise en page : la preuve visuelle vient des tests manuels.
 

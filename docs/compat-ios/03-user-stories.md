@@ -74,7 +74,7 @@ Et quand le clavier se ferme, l'écran revient à son état initial
 
 Étant donné la dernière étape d'une nouvelle demande de dérogation
 Quand je saisis "Message au coordinateur (facultatif)"
-Alors le champ reste visible au-dessus du clavier
+Alors le champ et le bouton d'envoi restent visibles au-dessus du clavier
 
 Étant donné la préparation d'une convocation
 Quand je saisis "Message aux familles (facultatif)"
@@ -92,16 +92,21 @@ Alors il est identique à avant
 ```gherkin
 Étant donné l'appareil A en texte maximal et une équipe à 28 points avec une différence de +312
 Quand j'ouvre le classement de sa poule
-Alors aucun nombre n'est coupé ni superposé
+Alors le nom de chaque équipe est lisible sur sa propre ligne
+Et les chiffres sont sur la ligne suivante, sans nombre coupé ni superposé
+
+Étant donné le texte standard sur l'appareil A
+Quand j'ouvre le même classement
+Alors il est identique à avant, sur une seule ligne par équipe
 
 Étant donné le texte maximal
-Quand j'ouvre le classement des tables, la réservation de salle, les intégrations, les tables de marque puis les entraînements passés
+Quand j'ouvre le classement des tables, la réservation de salle, les intégrations puis les tables de marque
 Alors aucune heure n'est coupée en deux et aucun intitulé n'est superposé à sa valeur
 
 Étant donné le texte maximal et un gymnase avec un match de 14:00 à 16:00
 Quand la grille horaire d'une nouvelle demande s'affiche
 Alors les heures et le nom du match sont lisibles sans chevauchement
-Et chaque créneau reste aligné sur son heure
+Et chaque créneau et chaque étiquette d'heure restent alignés sur leur ligne
 
 Étant donné le texte standard
 Quand j'ouvre les mêmes écrans
