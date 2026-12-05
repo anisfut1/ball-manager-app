@@ -101,8 +101,8 @@ describe("SlotChooser : grille à la taille du texte (US-04)", () => {
     const row = 48 * fontScale;
     expect(column.width).toBeCloseTo(48 * fontScale);
     expect(slot.height).toBeCloseTo(row - 4);
-    // Grille de 09:00 : 14:00 est à 5 heures du haut. L'étiquette est remontée de 8, le créneau descendu de 2.
-    expect(hourTop + 8).toBeCloseTo(5 * row);
+    // Grille de 09:00 : 14:00 est à 5 heures du haut. L'étiquette est remontée de 8 (qui suit le texte), le créneau descendu de 2.
+    expect(hourTop).toBeCloseTo(5 * row - 8 * fontScale);
     expect((slot.top as number) - 2).toBeCloseTo(5 * row);
     // Fin de grille : 18:00 + la durée d'un match (120 min), soit 11 heures.
     expect(column.height).toBeCloseTo(11 * row);

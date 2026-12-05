@@ -25,6 +25,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ROW_BASE = 48; // hauteur d'un créneau en texte standard — cibles tactiles ≥ 44 pt
 const HOURS_BASE = 48; // largeur de la colonne des heures en texte standard
+const HOUR_LABEL_OFFSET = 8; // remonte l'étiquette d'heure, en texte standard, pour la centrer sur sa ligne
 
 function minutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
@@ -187,7 +188,7 @@ function VenuePlanning({ availability, selected, onSelect, localTime }: { availa
             <View style={styles.timeline}>
               <View style={[styles.scale, { height, width: scaled(HOURS_BASE) }]}>
                 {hours.map((m) => (
-                  <AppText key={m} variant="meta" tone="subtle" style={[styles.hour, { top: ((m - gridStart) / 60) * hourHeight - 8 }]}>
+                  <AppText key={m} variant="meta" tone="subtle" style={[styles.hour, { top: ((m - gridStart) / 60) * hourHeight - scaled(HOUR_LABEL_OFFSET) }]}>
                     {`${String(Math.floor(m / 60)).padStart(2, "0")}:00`}
                   </AppText>
                 ))}
