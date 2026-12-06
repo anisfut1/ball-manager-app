@@ -8,6 +8,8 @@ import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Avatar, Badge, Card, CardSkeletons, EmptyState, ErrorState, SegmentedControl } from "@/components/ui";
 import { colors, radius, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
+import { GymAddressLink } from "@/features/directions/GymAddressLink";
+import { resolveVenueLinkLabel } from "@/features/directions/resolve-venue-link-label";
 import { WeekPlanning } from "@/features/planning/WeekPlanning";
 import { attendanceLabel, convocationSummary, locationLabel, relativeDay, shortDateTime, timeOf } from "@/features/team-life/web-labels";
 import { useRoles } from "@/features/roles/useRoles";
@@ -88,6 +90,8 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
   const tz = club.timezone;
   const m = team.nextMatch;
   const t = team.nextTraining;
+  const matchLink = resolveVenueLinkLabel(m?.venueName, m?.venueAddress);
+  const trainingLink = resolveVenueLinkLabel(t?.location.label, t?.location.address);
   const coaches = team.roster.filter((r) => r.isCoach);
   const relative = t ? relativeDay(t.startsAt, tz) : "";
   return (
@@ -103,12 +107,16 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
               </AppText>
               <View style={styles.badges}>
                 {m.isHome === null ? null : <Badge tone={m.isHome ? "info" : "neutral"} label={m.isHome ? "Domicile" : "Extérieur"} />}
-                {m.venueName ? (
+                {matchLink || m.venueName ? (
                   <View style={styles.inline}>
                     <Ionicons name="location-outline" size={14} color={colors.muted} />
-                    <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
-                      {m.venueName}
-                    </AppText>
+                    {matchLink ? (
+                      <GymAddressLink label={matchLink} address={m.venueAddress} variant="meta" numberOfLines={1} style={[styles.flex, styles.venueLink]} />
+                    ) : (
+                      <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
+                        {m.venueName}
+                      </AppText>
+                    )}
                   </View>
                 ) : null}
               </View>
@@ -140,12 +148,16 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
             <View style={styles.lines}>
               <AppText variant="headline">{relative.charAt(0).toUpperCase() + relative.slice(1)}</AppText>
               <AppText variant="meta" tone="muted">{`${timeOf(t.startsAt, tz)}–${timeOf(t.endsAt, tz)}`}</AppText>
-              {locationLabel(t.location) ? (
+              {trainingLink || locationLabel(t.location) ? (
                 <View style={styles.inline}>
                   <Ionicons name="location-outline" size={14} color={colors.muted} />
-                  <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
-                    {locationLabel(t.location)}
-                  </AppText>
+                  {trainingLink ? (
+                    <GymAddressLink label={trainingLink} address={t.location.address} variant="meta" numberOfLines={1} style={[styles.flex, styles.venueLink]} />
+                  ) : (
+                    <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
+                      {locationLabel(t.location)}
+                    </AppText>
+                  )}
                 </View>
               ) : null}
             </View>
@@ -235,6 +247,8 @@ const styles = StyleSheet.create({
   badges: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   inline: { flexDirection: "row", alignItems: "center", gap: spacing.xs, flexShrink: 1 },
   flex: { flex: 1, flexShrink: 1 },
+  // Dans une ligne avec icône : le lien reste centré comme le texte qu'il remplace.
+  venueLink: { alignSelf: "center" },
   note: { borderRadius: radius.md, backgroundColor: colors.surfaceMuted, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   link: { alignSelf: "flex-start" },
   coaches: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },

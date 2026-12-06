@@ -8,6 +8,8 @@ import { queryKeys } from "@/api/queryKeys";
 import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Avatar, Badge, Banner, Button, Card, CardSkeletons, ChoiceGroup, EmptyState, ListRow, Screen, SectionHeader, Sheet, TextField, type BadgeTone, type Choice } from "@/components/ui";
 import { spacing } from "@/design";
+import { GymAddressLink } from "@/features/directions/GymAddressLink";
+import { resolveVenueLinkLabel } from "@/features/directions/resolve-venue-link-label";
 import { ActionItem } from "@/features/home/ActionCards";
 import { actionKey } from "@/features/home/action-center-model";
 import { useActionCenter, useAnswer } from "@/features/home/useActionCenter";
@@ -29,6 +31,7 @@ export default function TrainingScreen() {
   const { answer, pending, error } = useAnswer();
   const mine = (center.data?.actions ?? []).filter((a) => a.type === "TRAINING_RESPONSE" && a.training.id === trainingId);
   const upcoming = center.data?.upcoming.find((e) => e.kind === "TRAINING" && e.id === trainingId);
+  const upcomingLink = resolveVenueLinkLabel(upcoming?.location, upcoming?.locationAddress);
 
   return (
     <Screen
@@ -49,9 +52,13 @@ export default function TrainingScreen() {
         upcoming ? (
           <Card>
             <AppText variant="headline">{upcoming.title}</AppText>
-            <AppText variant="callout" tone="muted">
-              {upcoming.location ?? ""}
-            </AppText>
+            {upcomingLink ? (
+              <GymAddressLink label={upcomingLink} address={upcoming.locationAddress} />
+            ) : (
+              <AppText variant="callout" tone="muted">
+                {upcoming.location ?? ""}
+              </AppText>
+            )}
           </Card>
         ) : (
           <EmptyState icon="calendar-outline" title="Séance introuvable" message="Elle a peut-être été déplacée ou supprimée. Consulte le planning." />
@@ -67,6 +74,7 @@ function CoachTraining({ data, as }: { data: TrainingDetailDto; as: string }) {
   const queryClient = useQueryClient();
   const t = data.training;
   const tz = club.timezone;
+  const locationLink = resolveVenueLinkLabel(t.location.label, t.location.address);
   // Séance commencée : le serveur ouvre le relevé (`attendance` non nul) — jamais l'horloge du téléphone.
   const started = t.attendance !== null;
   const [edit, setEdit] = useState(false);
@@ -103,7 +111,11 @@ function CoachTraining({ data, as }: { data: TrainingDetailDto; as: string }) {
           {t.team.name}
         </AppText>
         <AppText variant="title">{`${formatLongDay(t.startsAt, tz)} · ${formatTime(t.startsAt, tz)}–${formatTime(t.endsAt, tz)}`}</AppText>
-        {t.location.label ? <AppText variant="callout" tone="muted">{t.location.label}</AppText> : null}
+        {locationLink ? (
+          <GymAddressLink label={locationLink} address={t.location.address} />
+        ) : t.location.label ? (
+          <AppText variant="callout" tone="muted">{t.location.label}</AppText>
+        ) : null}
         {t.status === "cancelled" ? <Badge tone="danger" label={t.cancelReason ? `Annulé · ${t.cancelReason}` : "Annulé"} /> : null}
         {t.isModified ? <Badge tone="info" label="Séance modifiée" /> : null}
         {c ? <AppText variant="callout">{`${c.present} présent·e·s · ${c.absent} absent·e·s · ${c.uncertain} incertain·e·s · ${c.noResponse} sans réponse`}</AppText> : null}
