@@ -1,9 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Alert, Linking, Platform, type AlertButton } from "react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { Alert, Linking, Platform, StyleSheet, type AlertButton } from "react-native";
 import * as WebBrowser from "expo-web-browser";
+import { colors } from "@/design";
 import { GymAddressLink } from "./GymAddressLink";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
+// La vraie icône ne rend rien d'observable tant que sa police n'est pas chargée.
+jest.mock("@expo/vector-icons", () => {
+  const { Text } = jest.requireActual("react-native");
+  return { Ionicons: (props: { name: string }) => <Text {...props} testID={`icon-${props.name}`} /> };
+});
 
 const ADDRESS = "12 rue X, 34200 Sète";
 const LABEL = "Gymnase Démo";
@@ -18,13 +24,38 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+const pins = () => screen.queryAllByTestId("icon-location-outline", { includeHiddenElements: true });
 const buttons = () => alert.mock.calls[0]![2] as AlertButton[];
 
 describe("GymAddressLink", () => {
-  it.each([null, undefined, "", "   "])("ne rend aucun lien sans adresse (%p)", async (address) => {
+  it.each([null, undefined, "", "   "])("sans adresse (%p) : épingle grise et texte, aucun lien", async (address) => {
     await render(<GymAddressLink label={LABEL} address={address} />);
     expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(LABEL)).toBeTruthy();
+    expect(pins()).toHaveLength(1);
+    expect(pins()[0]!.props).toMatchObject({ size: 14, color: colors.muted });
+  });
+
+  it.each([null, undefined, "", "   "])("ne rend rien sans libellé ni adresse (%p)", async (empty) => {
+    await render(<GymAddressLink label={empty} address={empty} />);
     expect(screen.toJSON()).toBeNull();
+  });
+
+  it("avec adresse : l'épingle est dans le lien, à sa couleur, et le toucher ouvre le choix", async () => {
+    await render(<GymAddressLink label={LABEL} address={ADDRESS} />);
+    const link = screen.getByRole("link");
+    const pin = within(link).getByTestId("icon-location-outline", { includeHiddenElements: true });
+    expect(pins()).toHaveLength(1);
+    expect(pin.props.size).toBe(14);
+    expect(pin.props.color).toBe(StyleSheet.flatten(screen.getByText(LABEL).props.style).color);
+    await fireEvent.press(pin);
+    expect(alert).toHaveBeenCalledWith("Itinéraire", ADDRESS, expect.any(Array));
+  });
+
+  it.each([ADDRESS, null])("exclut l'épingle de l'accessibilité (adresse %p)", async (address) => {
+    await render(<GymAddressLink label={LABEL} address={address} />);
+    expect(screen.queryByTestId("icon-location-outline")).toBeNull();
+    expect(pins()[0]!.props).toMatchObject({ accessible: false, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" });
   });
 
   it("affiche le libellé mais lance l'itinéraire vers l'adresse seule", async () => {
