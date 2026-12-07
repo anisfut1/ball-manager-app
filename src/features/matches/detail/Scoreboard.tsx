@@ -6,6 +6,8 @@ import { CountUp } from "@/components/motion";
 import { useClubAccent } from "@/design/ClubTheme";
 import { displayName } from "@/lib/display-name";
 import { colors, radius, shadows, spacing } from "@/design";
+import { cleanAddress } from "@/features/directions/build-directions-url";
+import { GymAddressLink } from "@/features/directions/GymAddressLink";
 import { ClubBadge } from "@/features/onboarding/ClubBadge";
 import { SheetBox } from "../MatchCard";
 import { journeeLabel, MATCH_TZ, matchOutcome, matchStatusLabel } from "../match-model";
@@ -43,6 +45,8 @@ export function Scoreboard({ match, home, away }: { match: MatchDetailsDto; home
   const time = match.matchDatetime ? formatTime(match.matchDatetime, MATCH_TZ) : null;
   const longDate = match.matchDatetime ? formatLongDay(match.matchDatetime, MATCH_TZ) : null;
   const accent = useClubAccent();
+  // Sans libellé mais avec adresse : le composant affiche l'adresse, comme sur le reste de la fiche.
+  const venue = displayName(match.venueLabel) || (cleanAddress(match.venueAddress) ? null : "Lieu à confirmer");
   return (
     <View style={styles.card} accessibilityLabel="Tableau de marque">
       <View style={styles.top}>
@@ -106,12 +110,7 @@ export function Scoreboard({ match, home, away }: { match: MatchDetailsDto; home
             </AppText>
           </View>
         ) : null}
-        <View style={styles.meta}>
-          <Ionicons name="location-outline" size={15} color={colors.nightMuted} />
-          <AppText variant="meta" numberOfLines={2} style={[styles.flex, styles.boardLabel]}>
-            {displayName(match.venueLabel) || "Lieu à confirmer"}
-          </AppText>
-        </View>
+        <GymAddressLink label={venue} address={match.venueAddress} variant="meta" tone="inverse" numberOfLines={2} style={styles.meta} />
       </View>
     </View>
   );

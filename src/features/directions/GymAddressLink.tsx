@@ -15,16 +15,16 @@ interface GymAddressLinkProps {
   /** Cible de l'itinéraire. */
   address: string | null | undefined;
   variant?: TypographyVariant;
-  /** Couleur du texte quand le lieu n'est pas cliquable. */
-  tone?: "default" | "muted";
+  /** Couleur du texte non cliquable ; `inverse` : fond sombre, lien et épingle compris. */
+  tone?: "default" | "muted" | "inverse";
   /** Placement de l'ensemble épingle + texte dans l'écran. */
   style?: StyleProp<ViewStyle>;
   numberOfLines?: number;
 }
 
-function Pin({ color }: { color: string }) {
+function Pin({ color, size }: { color: string; size: number }) {
   // Décorative : jamais lue par VoiceOver ni TalkBack.
-  return <Ionicons name="location-outline" size={14} color={color} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
+  return <Ionicons name="location-outline" size={size} color={color} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
 }
 
 /**
@@ -36,12 +36,14 @@ export function GymAddressLink({ label, address, variant = "callout", tone = "mu
   const cleaned = cleanAddress(address);
   const text = label?.trim() ? label : cleaned;
   if (!text) return null;
+  const inverse = tone === "inverse";
+  const pinSize = inverse ? 15 : 14;
 
   if (!cleaned) {
     return (
       <View style={[styles.row, style]}>
-        <Pin color={colors.muted} />
-        <AppText variant={variant} tone={tone} numberOfLines={numberOfLines} style={styles.text}>
+        <Pin color={inverse ? colors.nightMuted : colors.muted} size={pinSize} />
+        <AppText variant={variant} tone={tone} color={inverse ? colors.nightMuted : undefined} numberOfLines={numberOfLines} style={styles.text}>
           {text}
         </AppText>
       </View>
@@ -64,6 +66,9 @@ export function GymAddressLink({ label, address, variant = "callout", tone = "mu
       { text: "Annuler", style: "cancel" as const },
     ]);
 
+  // L'accent du club est assombri pour les fonds clairs : illisible sur fond sombre, où le lien est blanc.
+  const linkColor = inverse ? "#FFFFFF" : accent.text;
+
   return (
     <Pressable
       accessibilityRole="link"
@@ -72,8 +77,8 @@ export function GymAddressLink({ label, address, variant = "callout", tone = "mu
       onPress={choose}
       style={({ pressed }) => [styles.row, style, pressed && styles.pressed]}
     >
-      <Pin color={accent.text} />
-      <AppText variant={variant} color={accent.text} numberOfLines={numberOfLines} style={[styles.text, styles.link]}>
+      <Pin color={linkColor} size={pinSize} />
+      <AppText variant={variant} color={linkColor} numberOfLines={numberOfLines} style={[styles.text, styles.link]}>
         {text}
       </AppText>
     </Pressable>
