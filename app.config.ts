@@ -53,9 +53,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: "fr.ballmanager.app",
+    // Retour SSO `fr.ballmanager.app://auth/callback` (src/auth/callback.ts), en plus de `scheme`.
+    // Ici et pas dans `scheme` : iOS déclare déjà ce schéma via le Bundle ID.
+    scheme: "fr.ballmanager.app",
     // Pas de sauvegarde automatique Google Drive des données de l'app (jeton de session d'appareil
     // compris) : A3, docs/AUDIT_SECURITE_2026-11.md.
     allowBackup: false,
+    // Ajoutées par le gabarit Expo et des dépendances, sans usage dans l'app.
+    blockedPermissions: [
+      "android.permission.SYSTEM_ALERT_WINDOW",
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+    ],
     adaptiveIcon: {
       backgroundColor: "#111111",
       foregroundImage: "./assets/images/android-icon-foreground.png",
