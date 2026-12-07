@@ -42,6 +42,10 @@
         "appleTeamId": "YFZ72KY47V",
         "ascAppId": "6821315658",
         "bundleIdentifier": "fr.ballmanager.app"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
       }
     }
   }
