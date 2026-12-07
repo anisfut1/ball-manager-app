@@ -15,6 +15,13 @@ describe("app.config — Android", () => {
   it("garde l'identifiant de paquet attendu", () => {
     expect(config.android?.package).toBe("fr.ballmanager.app");
   });
+
+  // Le retour SSO est `fr.ballmanager.app://auth/callback` (src/auth/callback.ts). iOS déclare déjà
+  // ce schéma via le Bundle ID : le déclarer dans `scheme` l'y mettrait en double.
+  it("déclare le schéma du retour SSO sur Android, en plus de `ballmanager`", () => {
+    expect(config.scheme).toBe("ballmanager");
+    expect([config.android?.scheme ?? []].flat()).toContain("fr.ballmanager.app");
+  });
 });
 
 describe("app.config — iOS", () => {
