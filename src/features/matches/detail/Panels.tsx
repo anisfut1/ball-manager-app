@@ -28,13 +28,13 @@ function Header({ icon, title, right }: { icon: keyof typeof Ionicons.glyphMap; 
   );
 }
 
-function DataRow({ label, value, first, address }: { label: string; value: string; first?: boolean; address?: string | null }) {
+function DataRow({ label, value, first, venue }: { label: string; value: string; first?: boolean; venue?: { label: string | null; address?: string | null } }) {
   return (
     <View style={[styles.data, !first && styles.sep]}>
       <AppText variant="meta" tone="muted">
         {label}
       </AppText>
-      {cleanAddress(address) ? <GymAddressLink label={value} address={address} variant="body" /> : <AppText variant="body">{value}</AppText>}
+      {venue && (venue.label?.trim() || cleanAddress(venue.address)) ? <GymAddressLink label={value} address={venue.address} variant="body" tone="default" /> : <AppText variant="body">{value}</AppText>}
     </View>
   );
 }
@@ -52,7 +52,7 @@ export function InformationsPanel({ match, home, away }: { match: MatchDetailsDt
       <Header icon="information-circle-outline" title="Informations" />
       <View>
         {rows.map(([label, value], i) => (
-          <DataRow key={label} label={label} value={value} first={i === 0} address={label === "Lieu" ? match.venueAddress : undefined} />
+          <DataRow key={label} label={label} value={value} first={i === 0} venue={label === "Lieu" ? { label: match.venueLabel, address: match.venueAddress } : undefined} />
         ))}
       </View>
     </Card>
