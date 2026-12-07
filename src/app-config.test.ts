@@ -22,6 +22,14 @@ describe("app.config — Android", () => {
     expect(config.scheme).toBe("ballmanager");
     expect([config.android?.scheme ?? []].flat()).toContain("fr.ballmanager.app");
   });
+
+  it("bloque les permissions de superposition et de stockage, inutilisées", () => {
+    expect([...(config.android?.blockedPermissions ?? [])].sort()).toEqual([
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.SYSTEM_ALERT_WINDOW",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+    ]);
+  });
 });
 
 describe("app.config — iOS", () => {
