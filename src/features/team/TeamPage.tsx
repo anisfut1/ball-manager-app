@@ -107,18 +107,7 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
               </AppText>
               <View style={styles.badges}>
                 {m.isHome === null ? null : <Badge tone={m.isHome ? "info" : "neutral"} label={m.isHome ? "Domicile" : "Extérieur"} />}
-                {matchLink || m.venueName ? (
-                  <View style={styles.inline}>
-                    <Ionicons name="location-outline" size={14} color={colors.muted} />
-                    {matchLink ? (
-                      <GymAddressLink label={matchLink} address={m.venueAddress} variant="meta" numberOfLines={1} style={[styles.flex, styles.venueLink]} />
-                    ) : (
-                      <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
-                        {m.venueName}
-                      </AppText>
-                    )}
-                  </View>
-                ) : null}
+                <GymAddressLink label={matchLink ?? m.venueName} address={m.venueAddress} variant="meta" numberOfLines={1} style={styles.badgeVenue} />
               </View>
             </View>
             {m.convocation ? (
@@ -148,18 +137,7 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
             <View style={styles.lines}>
               <AppText variant="headline">{relative.charAt(0).toUpperCase() + relative.slice(1)}</AppText>
               <AppText variant="meta" tone="muted">{`${timeOf(t.startsAt, tz)}–${timeOf(t.endsAt, tz)}`}</AppText>
-              {trainingLink || locationLabel(t.location) ? (
-                <View style={styles.inline}>
-                  <Ionicons name="location-outline" size={14} color={colors.muted} />
-                  {trainingLink ? (
-                    <GymAddressLink label={trainingLink} address={t.location.address} variant="meta" numberOfLines={1} style={[styles.flex, styles.venueLink]} />
-                  ) : (
-                    <AppText variant="meta" tone="muted" numberOfLines={1} style={styles.flex}>
-                      {locationLabel(t.location)}
-                    </AppText>
-                  )}
-                </View>
-              ) : null}
+              <GymAddressLink label={trainingLink ?? locationLabel(t.location)} address={t.location.address} variant="meta" numberOfLines={1} />
             </View>
             {t.counts ? (
               <View style={styles.note}>
@@ -247,8 +225,8 @@ const styles = StyleSheet.create({
   badges: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   inline: { flexDirection: "row", alignItems: "center", gap: spacing.xs, flexShrink: 1 },
   flex: { flex: 1, flexShrink: 1 },
-  // Dans une ligne avec icône : le lien reste centré comme le texte qu'il remplace.
-  venueLink: { alignSelf: "center" },
+  // À côté du badge Domicile/Extérieur : centré sur lui, et c'est le lieu qui rétrécit.
+  badgeVenue: { alignSelf: "center", flexShrink: 1 },
   note: { borderRadius: radius.md, backgroundColor: colors.surfaceMuted, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   link: { alignSelf: "flex-start" },
   coaches: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },

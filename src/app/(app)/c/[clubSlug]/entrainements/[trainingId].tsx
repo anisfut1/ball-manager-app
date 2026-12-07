@@ -52,11 +52,11 @@ export default function TrainingScreen() {
         upcoming ? (
           <Card>
             <AppText variant="headline">{upcoming.title}</AppText>
-            {upcomingLink ? (
-              <GymAddressLink label={upcomingLink} address={upcoming.locationAddress} />
+            {upcomingLink || upcoming.location ? (
+              <GymAddressLink label={upcomingLink ?? upcoming.location} address={upcoming.locationAddress} />
             ) : (
               <AppText variant="callout" tone="muted">
-                {upcoming.location ?? ""}
+                {""}
               </AppText>
             )}
           </Card>
@@ -111,11 +111,7 @@ function CoachTraining({ data, as }: { data: TrainingDetailDto; as: string }) {
           {t.team.name}
         </AppText>
         <AppText variant="title">{`${formatLongDay(t.startsAt, tz)} · ${formatTime(t.startsAt, tz)}–${formatTime(t.endsAt, tz)}`}</AppText>
-        {locationLink ? (
-          <GymAddressLink label={locationLink} address={t.location.address} />
-        ) : t.location.label ? (
-          <AppText variant="callout" tone="muted">{t.location.label}</AppText>
-        ) : null}
+        <GymAddressLink label={locationLink ?? t.location.label} address={t.location.address} />
         {t.status === "cancelled" ? <Badge tone="danger" label={t.cancelReason ? `Annulé · ${t.cancelReason}` : "Annulé"} /> : null}
         {t.isModified ? <Badge tone="info" label="Séance modifiée" /> : null}
         {c ? <AppText variant="callout">{`${c.present} présent·e·s · ${c.absent} absent·e·s · ${c.uncertain} incertain·e·s · ${c.noResponse} sans réponse`}</AppText> : null}
