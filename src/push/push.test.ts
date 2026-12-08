@@ -1,4 +1,4 @@
-import { toApnsEnvironment } from "./apns-environment";
+import { resolveApnsEnvironment, toApnsEnvironment } from "./apns-environment";
 import { notificationPath } from "./notification-path";
 import { registrationKey } from "./registration";
 
@@ -25,6 +25,12 @@ describe("environnement APNs", () => {
     expect(toApnsEnvironment("development")).toBe("development");
     expect(toApnsEnvironment(null)).toBeNull();
     expect(toApnsEnvironment("sandbox")).toBeNull();
+  });
+  it("App Store / TestFlight : pas de profil embarqué sur un vrai iPhone → production", () => {
+    expect(resolveApnsEnvironment(null, true)).toBe("production");
+    expect(resolveApnsEnvironment("development", true)).toBe("development");
+    expect(resolveApnsEnvironment("production", true)).toBe("production");
+    expect(resolveApnsEnvironment(null, false)).toBeNull();
   });
   it("même jeton dans un autre environnement = nouvel enregistrement (TestFlight après une build Xcode)", () => {
     expect(registrationKey("abc", "development")).not.toBe(registrationKey("abc", "production"));
