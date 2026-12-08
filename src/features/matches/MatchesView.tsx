@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
-import { clubSpaceApi } from "@/api/endpoints/clubSpace";
+import { clubSpaceApi, type MatchListItem } from "@/api/endpoints/clubSpace";
 import { teamLifeApi } from "@/api/endpoints/teamLife";
 import { humanMessage } from "@/api/errors";
 import { queryKeys } from "@/api/queryKeys";
@@ -14,6 +14,7 @@ import { currentSeasonStart } from "@/lib/season";
 import { formatWeekendLabel } from "@/lib/weekend";
 import { homeVenueColumns } from "./home-venues";
 import { MatchCard } from "./MatchCard";
+import { groupByDay } from "./match-model";
 import { SIDE_OPTIONS, WHEN_OPTIONS, applyMatchFilters, defaultWeekend, groupMatchesByWeekend, weekendOptions, type MatchFiltersState, type WeekendGroup } from "./match-filters";
 import { useClubInfo } from "./useClubInfo";
 
@@ -130,9 +131,7 @@ function WeekendSection({ group, showHeader, club }: { group: WeekendGroup; show
                   {col.matches.length} match{col.matches.length > 1 ? "s" : ""}
                 </AppText>
               </View>
-              {col.matches.map((m) => (
-                <MatchCard key={m.id} match={m} club={club} onPress={() => open(m.id)} />
-              ))}
+              <ByDay matches={col.matches} club={club} onOpen={open} />
             </View>
           ))}
         </>
@@ -140,12 +139,34 @@ function WeekendSection({ group, showHeader, club }: { group: WeekendGroup; show
       {other.length ? (
         <>
           <SubHeader icon="car-outline" title="À l'extérieur" />
-          {other.map((m) => (
-            <MatchCard key={m.id} match={m} club={club} onPress={() => open(m.id)} />
-          ))}
+          <ByDay matches={other} club={club} onOpen={open} />
         </>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Matchs d'une salle (ou de l'extérieur) jour par jour, comme le web :
+ * « Samedi 9 janvier », « Dimanche 10 janvier »… (retour du club
+ * 2026-12-08 : sans le jour, l'orga du week-end est moins claire).
+ */
+function ByDay({ matches, club, onOpen }: { matches: MatchListItem[]; club: ReturnType<typeof useClubInfo>; onOpen: (id: string) => void }) {
+  return (
+    <>
+      {groupByDay(matches, (m) => m.matchDatetime, club.timezone).map((day) => (
+        <View key={day.key} style={styles.day}>
+          <View style={styles.dayHead}>
+            <AppText variant="callout" tone="muted" style={styles.dayLabel}>
+              {day.label}
+            </AppText>
+          </View>
+          {day.items.map((m) => (
+            <MatchCard key={m.id} match={m} club={club} onPress={() => onOpen(m.id)} />
+          ))}
+        </View>
+      ))}
+    </>
   );
 }
 
@@ -201,5 +222,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   sub: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingTop: spacing.sm },
   venue: { gap: spacing.sm },
+  day: { gap: spacing.sm },
+  dayHead: { backgroundColor: colors.surfaceMuted, borderRadius: radius.sm, paddingVertical: spacing.xs, paddingHorizontal: spacing.md },
+  dayLabel: { fontWeight: "600" },
   venueHead: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingBottom: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
 });
