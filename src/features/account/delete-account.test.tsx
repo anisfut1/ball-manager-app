@@ -284,3 +284,36 @@ describe("Supprimer mon compte — texte selon le mode de connexion", () => {
     expect(screen.getAllByRole("link", { name: DETAIL })).toHaveLength(1);
   });
 });
+
+describe("Supprimer mon compte — un compte, plusieurs clubs", () => {
+  const A = accountClub("club-a", "Club A", "a", "Rida@x.fr", [LEA]);
+  const B = accountClub("club-b", "Club B", "b", "rida@x.fr", [TOM]);
+  const EXPIRED_MESSAGE = "Ta connexion a expiré : le compte n'a pas été supprimé pour Club A, Club B. Reconnecte-toi, ou supprime-le depuis le site.";
+
+  it("204 puis 401, e-mails à la casse différente : succès, et plus aucun jeton sur le téléphone", async () => {
+    deleteReplies = { "club-a": ["204"], "club-b": ["401"] };
+    await mount(stateOf(A, B));
+    expect(stored()).toContain("sentinelle_jwt_b");
+    expect(stored()).toContain("sentinelle_refresh_b");
+    await openConfirmation();
+    await confirm();
+    await waitFor(() => expect(screen.getByTestId("status").props.children).toBe("UNAUTHENTICATED"));
+    expect(screen.getByText("Ton compte a été supprimé.")).toBeTruthy();
+    expect(screen.queryByText(/n'a pas (pu )?été supprimé/)).toBeNull();
+    expect(stored()).not.toContain("sentinelle_jwt");
+    expect(stored()).not.toContain("sentinelle_refresh");
+    expect(deleteCalls()).toEqual(["DELETE /v1/public/clubs/club-a/account", "DELETE /v1/public/clubs/club-b/account"]);
+  });
+
+  it("401 sans aucun 204 : échec, clubs et jetons conservés, message dédié, pas d'annonce de suppression", async () => {
+    deleteReplies = { "club-a": ["401"], "club-b": ["401"] };
+    await mount(stateOf(A, B));
+    await openConfirmation();
+    await confirm();
+    await waitFor(() => expect(screen.getByText(EXPIRED_MESSAGE)).toBeTruthy());
+    expect(screen.queryByText("Ton compte a été supprimé.")).toBeNull();
+    expect(screen.queryByText(/Vérifie ta connexion/)).toBeNull();
+    expect(stored()).toContain("sentinelle_jwt_a");
+    expect(stored()).toContain("sentinelle_refresh_b");
+  });
+});

@@ -38,13 +38,13 @@ function Lines({ title, lines, note, testID }: { title: string; lines: string[];
 
 /**
  * « Supprimer mon compte » (guideline Apple 5.1.1(v)) : bouton du profil + confirmation.
- * Supprime l'accès sur TOUS les clubs de l'appareil, un club après l'autre.
+ * Supprime le compte ou l'accès pour TOUS les clubs de l'appareil, un club après l'autre.
  */
 export function DeleteAccountSection() {
   const { state, deleteAccount } = useSession();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failedClubs, setFailedClubs] = useState<string[]>([]);
+  const [failed, setFailed] = useState<{ clubName: string; expired: boolean }[]>([]);
   const [unexpected, setUnexpected] = useState<string | null>(null);
   const running = useRef(false);
   const clubs = Object.values(state.clubs);
@@ -53,17 +53,20 @@ export function DeleteAccountSection() {
     { id: "link", title: "Avec un lien personnel", clubs: clubs.filter((c) => !c.account), text: LINK_TEXT },
   ].filter((g) => g.clubs.length > 0);
   const mixed = groups.length > 1;
+  const namesOf = (expired: boolean) => failed.filter((f) => f.expired === expired).map((f) => f.clubName).join(", ");
+  const expiredNames = namesOf(true);
+  const failedNames = namesOf(false);
 
   const confirm = useCallback(async () => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
-    setFailedClubs([]);
+    setFailed([]);
     setUnexpected(null);
     try {
       const outcome = await deleteAccount();
       if (outcome.failed.length === 0) setOpen(false);
-      else setFailedClubs(outcome.failed.map((c) => c.clubName));
+      else setFailed(outcome.failed);
     } catch (error) {
       setUnexpected(humanMessage(error));
     } finally {
@@ -114,9 +117,8 @@ export function DeleteAccountSection() {
 
         <AccountDeletionLink label="Voir le détail sur le site" />
 
-        {failedClubs.length > 0 ? (
-          <Banner tone="danger" message={`Le compte n'a pas pu être supprimé pour : ${failedClubs.join(", ")}. Vérifie ta connexion puis réessaie.`} />
-        ) : null}
+        {expiredNames ? <Banner tone="danger" message={`Ta connexion a expiré : le compte n'a pas été supprimé pour ${expiredNames}. Reconnecte-toi, ou supprime-le depuis le site.`} /> : null}
+        {failedNames ? <Banner tone="danger" message={`Le compte n'a pas pu être supprimé pour : ${failedNames}. Vérifie ta connexion puis réessaie.`} /> : null}
         {unexpected ? <Banner tone="danger" message={unexpected} /> : null}
 
         <Button label="Supprimer définitivement" variant="danger" loading={busy} onPress={() => void confirm()} fullWidth />

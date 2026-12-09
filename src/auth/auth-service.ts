@@ -250,27 +250,46 @@ export interface DeleteAccountApi {
 
 export interface DeleteAccountOutcome {
   state: SessionState;
-  /** Clubs dont la suppression a échoué (réseau ou 5xx) : leur session est intacte. */
-  failed: { clubSlug: string; clubName: string }[];
+  /** Clubs dont la suppression n'a pas eu lieu : leur session est intacte. `expired` : jeton de compte refusé. */
+  failed: { clubSlug: string; clubName: string; expired: boolean }[];
 }
 
+const accountEmailOf = (session: ClubSession): string | null => session.account?.email?.trim().toLowerCase() || null;
+
 /**
- * Suppression du compte sur CHAQUE club de l'appareil, un club après l'autre (jamais en
- * parallèle). 204 ou 401 : le club est retiré de l'état et `onClubRemoved` fait le
- * nettoyage LOCAL (aucun appel serveur : la session est déjà révoquée côté serveur).
- * Réseau ou 5xx : le club reste intact et la séquence continue avec les suivants.
+ * Suppression sur CHAQUE club de l'appareil, un club après l'autre (jamais en parallèle).
+ * Un club supprimé est retiré de l'état et `onClubRemoved` fait le nettoyage LOCAL.
+ *  - Lien personnel : 204 ou 401 (session déjà révoquée) retirent le club ; sinon il reste intact.
+ *  - Compte : il est unique pour tous ses clubs. Un 204 vaut pour tous les clubs du même e-mail,
+ *    quelle que soit leur réponse. Sans aucun 204, un 401 est un échec : le serveur répond pareil
+ *    pour un compte supprimé et pour un jeton expiré, rien ne prouve alors la suppression.
  */
 export async function deleteAccount(api: DeleteAccountApi, state: SessionState, onClubRemoved: (next: SessionState, clubSlug: string) => Promise<void>): Promise<DeleteAccountOutcome> {
   let next = state;
-  const failed: DeleteAccountOutcome["failed"] = [];
+  const deletedAccounts = new Set<string>();
+  const unresolved: { session: ClubSession; kind: DeleteAccountResult["kind"] }[] = [];
+  const remove = async (clubSlug: string) => {
+    next = withoutClub(next, clubSlug);
+    await onClubRemoved(next, clubSlug);
+  };
   for (const session of Object.values(state.clubs)) {
     const result = await api.deleteAccount(session.clubSlug, session.secret);
-    if (result.kind === "failed") {
-      failed.push({ clubSlug: session.clubSlug, clubName: session.clubName });
-      continue;
+    const email = accountEmailOf(session);
+    if (result.kind === "deleted") {
+      if (email) deletedAccounts.add(email);
+      await remove(session.clubSlug);
+    } else if (!session.account && result.kind === "session_invalid") {
+      await remove(session.clubSlug);
+    } else {
+      unresolved.push({ session, kind: result.kind });
     }
-    next = withoutClub(next, session.clubSlug);
-    await onClubRemoved(next, session.clubSlug);
+  }
+  // Après la boucle : le 204 qui prouve la suppression du compte a pu arriver après ces réponses.
+  const failed: DeleteAccountOutcome["failed"] = [];
+  for (const { session, kind } of unresolved) {
+    const email = accountEmailOf(session);
+    if (email && deletedAccounts.has(email)) await remove(session.clubSlug);
+    else failed.push({ clubSlug: session.clubSlug, clubName: session.clubName, expired: kind === "session_invalid" });
   }
   return { state: next, failed };
 }
