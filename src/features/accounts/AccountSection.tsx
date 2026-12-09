@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Alert, Share } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { humanMessage } from "@/api/errors";
+import { ApiError, humanMessage } from "@/api/errors";
 import { accountApi } from "@/api/endpoints/account";
 import { useSession } from "@/auth/SessionProvider";
 import type { ClubSession } from "@/auth/session-model";
 import { AppText, Avatar, Banner, Card, ListRow, SectionHeader } from "@/components/ui";
 import { colors } from "@/design";
+
+const LINK_REQUIRES_VALIDATION_MESSAGE = "Ce rattachement doit d'abord être validé par le club pour inviter un proche.";
 
 /**
  * Profil → « Mon compte » : adresse du compte, licenciés suivis et
@@ -40,7 +42,7 @@ export function AccountSection({ club }: { club: ClubSession }) {
       const created = await accountApi.invite(club.clubSlug, token, licencieId);
       await Share.share({ message: `Rejoins l'espace de ${firstName} sur Ball Manager (${club.clubName}) : ${created.url}` });
     } catch (e) {
-      setError(humanMessage(e));
+      setError(e instanceof ApiError && e.status === 403 && e.code === "LINK_REQUIRES_CLUB_VALIDATION" ? LINK_REQUIRES_VALIDATION_MESSAGE : humanMessage(e));
     }
   }
 
