@@ -10,6 +10,7 @@ jest.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => jest.requireActual("@/test-support/queries").queryResult(queryKey, { "table-leaderboard": mockBoard }),
 }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
+jest.mock("@/auth/useHasProof", () => ({ useHasProof: () => true }));
 jest.mock("@/features/matches/useClubInfo", () => ({ useClubInfo: () => ({ slug: "club-demo", name: "Club Démo", logoUrl: null, accentColor: null, timezone: "Europe/Paris" }) }));
 
 let mockFontScale = 1;

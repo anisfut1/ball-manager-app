@@ -12,6 +12,7 @@ import { queryKeys } from "@/api/queryKeys";
 import { AppText, Avatar, CardSkeletons, EmptyState, ErrorState, Screen, initials } from "@/components/ui";
 import { colors, radius, shadows, spacing, useScaleWithText } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
+import { useHasProof } from "@/auth/useHasProof";
 import { useClubInfo } from "@/features/matches/useClubInfo";
 
 type Entry = Dto<"TableLeaderboardEntryDto">;
@@ -28,7 +29,9 @@ export default function TableLeaderboardScreen() {
   const accent = useClubAccent();
   const query = useQuery({ queryKey: queryKeys.tableLeaderboard(club.slug), queryFn: () => clubSpaceApi.tableLeaderboard(club.slug) });
   const board = query.data;
-  const open = (e: Entry) => () => router.push(`/c/${club.slug}/joueurs/${e.licencie.id}`);
+  // Sans preuve pour ce club, l'identifiant d'un mineur est un UUID aléatoire (404) : pas de navigation.
+  const hasProof = useHasProof(club.slug);
+  const open = (e: Entry) => (hasProof ? () => router.push(`/c/${club.slug}/joueurs/${e.licencie.id}`) : undefined);
   const podium = board?.entries.slice(0, 3) ?? [];
   const order = podium.length === 3 ? [podium[1], podium[0], podium[2]] : podium.length === 2 ? [podium[1], podium[0]] : podium;
 
@@ -68,7 +71,7 @@ export default function TableLeaderboardScreen() {
   );
 }
 
-function PodiumSpot({ entry, first, onPress }: { entry: Entry; first: boolean; onPress: () => void }) {
+function PodiumSpot({ entry, first, onPress }: { entry: Entry; first: boolean; onPress?: () => void }) {
   const medal = MEDAL[entry.rank] ?? MEDAL[3];
   const size = first ? 96 : 72;
   const photo: ReactNode = entry.licencie.photoUrl ? (
@@ -81,7 +84,7 @@ function PodiumSpot({ entry, first, onPress }: { entry: Entry; first: boolean; o
     </View>
   );
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${entry.rank}, ${entry.licencie.firstName} ${entry.licencie.lastName}, ${entry.done} tables`} onPress={onPress} style={styles.spot}>
+    <Pressable accessibilityRole={onPress ? "button" : "summary"} accessibilityLabel={`${entry.rank}, ${entry.licencie.firstName} ${entry.licencie.lastName}, ${entry.done} tables`} onPress={onPress} disabled={!onPress} style={styles.spot}>
       <View style={[styles.ring, { borderColor: medal.ring, borderRadius: (size + 10) / 2 }]}>{photo}</View>
       <View style={[styles.rank, { backgroundColor: medal.badge }]}>
         <AppText variant="meta" color={medal.ink} style={styles.bold}>
@@ -106,10 +109,10 @@ function PodiumSpot({ entry, first, onPress }: { entry: Entry; first: boolean; o
   );
 }
 
-function Row({ entry, first, onPress }: { entry: Entry; first: boolean; onPress: () => void }) {
+function Row({ entry, first, onPress }: { entry: Entry; first: boolean; onPress?: () => void }) {
   const scaled = useScaleWithText();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, !first && styles.sep, pressed && styles.pressed]}>
+    <Pressable accessibilityRole={onPress ? "button" : undefined} onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.row, !first && styles.sep, pressed && styles.pressed]}>
       <AppText variant="bodyStrong" tone="muted" style={[styles.rowRank, { width: scaled(26) }]}>
         {entry.rank}
       </AppText>
@@ -129,7 +132,7 @@ function Row({ entry, first, onPress }: { entry: Entry; first: boolean; onPress:
           table{entry.done > 1 ? "s" : ""}
         </AppText>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.subtle} />
+      {onPress ? <Ionicons name="chevron-forward" size={16} color={colors.subtle} /> : null}
     </Pressable>
   );
 }
