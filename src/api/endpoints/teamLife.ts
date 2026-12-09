@@ -39,7 +39,7 @@ export const teamLifeApi = {
 
   me: (clubSlug: string, as: string) => call(clubSlug, () => api().GET("/v1/public/clubs/{clubSlug}/me", { params: p(clubSlug), headers: auth(clubSlug, as) })),
   teams: (clubSlug: string) => call(clubSlug, () => api().GET("/v1/public/clubs/{clubSlug}/teams", { params: p(clubSlug) })),
-  matchDetails: (clubSlug: string, matchId: string) => call(clubSlug, () => api().GET("/v1/public/clubs/{clubSlug}/matches/{matchId}", { params: { path: { clubSlug, matchId } } })),
+  matchDetails: (clubSlug: string, matchId: string) => call(clubSlug, () => api().GET("/v1/public/clubs/{clubSlug}/matches/{matchId}", { params: { path: { clubSlug, matchId } }, headers: auth(clubSlug) })),
 
   // ─── Réponses (parent / joueur) ────────────────────────────────────────────
   respondTraining: (clubSlug: string, as: string, occurrenceId: string, response: TrainingResponseValue) =>
