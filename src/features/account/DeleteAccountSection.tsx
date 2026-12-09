@@ -1,35 +1,73 @@
 import { useCallback, useRef, useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSession } from "@/auth/SessionProvider";
 import { AppText, Banner, Button, Card, Sheet } from "@/components/ui";
 import { humanMessage } from "@/api/errors";
+import { spacing } from "@/design";
+import { thisPhone } from "@/lib/device-wording";
+import { AccountDeletionLink } from "./AccountDeletionLink";
 
-const DELETED = ["Ton accès au club, sur cet iPhone et sur tous tes autres appareils (et sur le web)", "Ton e-mail, ton téléphone et ta photo", "Tes rôles dans le club (coach, tables, dérogations…)"];
-const KEPT = ["La fiche sportive gérée par le club", "Ton nom et ton numéro de licence, pour les feuilles de match et les historiques"];
+/** Ce que fait réellement la suppression, selon la connexion du club (ball-manager-back : `DELETE …/account` ou `…/auth/me`). */
+const accountText = (phone: string) => ({
+  intro: `Cette action est définitive. Ton compte sera supprimé sur ${phone} et sur tous tes autres appareils.`,
+  removed: ["Ton compte, avec ton e-mail de connexion et ton mot de passe", "Tes rattachements aux licenciés, dans tous tes clubs", "Les rôles de ton compte dans les clubs", "Les jetons de notification de ton compte"],
+  kept: ["La fiche licencié, gérée par le club, avec l'e-mail, le téléphone et la photo qu'elle contient", "Les liens personnels envoyés par le club"],
+  note: "Pour faire effacer cet e-mail, ce téléphone et cette photo, écris-nous : voir le détail sur le site.",
+  warning: null,
+});
+const linkText = (phone: string) => ({
+  intro: `Cette action est définitive. Ton accès sera supprimé sur ${phone} et sur tous tes autres appareils.`,
+  removed: [`Ton accès par lien personnel, sur ${phone} et sur tous tes autres appareils (et sur le web)`, "Ton e-mail, ton téléphone et ta photo", "Tes rôles dans le club (coach, administrateur, coordinateur des dérogations)"],
+  kept: ["La fiche sportive gérée par le club", "Ton nom et ton numéro de licence, pour les feuilles de match et les historiques", "Un compte e-mail et mot de passe, s'il en existe un : il garde son accès"],
+  note: null,
+  warning: "Si un autre parent a accès à ces enfants avec le même lien, son accès sera aussi coupé.",
+});
+
+function Lines({ title, lines, note, testID }: { title: string; lines: string[]; note?: string | null; testID: string }) {
+  return (
+    <View testID={testID} style={styles.lines}>
+      <AppText variant="headline" accessibilityRole="header">
+        {title}
+      </AppText>
+      {lines.map((line) => (
+        <AppText key={line} variant="callout">{`• ${line}`}</AppText>
+      ))}
+      {note ? <AppText variant="callout">{note}</AppText> : null}
+    </View>
+  );
+}
 
 /**
  * « Supprimer mon compte » (guideline Apple 5.1.1(v)) : bouton du profil + confirmation.
- * Supprime l'accès sur TOUS les clubs de l'appareil, un club après l'autre.
+ * Supprime le compte ou l'accès pour TOUS les clubs de l'appareil, un club après l'autre.
  */
 export function DeleteAccountSection() {
   const { state, deleteAccount } = useSession();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failedClubs, setFailedClubs] = useState<string[]>([]);
+  const [failed, setFailed] = useState<{ clubName: string; expired: boolean }[]>([]);
   const [unexpected, setUnexpected] = useState<string | null>(null);
   const running = useRef(false);
   const clubs = Object.values(state.clubs);
+  const groups = [
+    { id: "account", title: "Avec ton compte", clubs: clubs.filter((c) => c.account), text: accountText(thisPhone()) },
+    { id: "link", title: "Avec un lien personnel", clubs: clubs.filter((c) => !c.account), text: linkText(thisPhone()) },
+  ].filter((g) => g.clubs.length > 0);
+  const mixed = groups.length > 1;
+  const namesOf = (expired: boolean) => failed.filter((f) => f.expired === expired).map((f) => f.clubName).join(", ");
+  const expiredNames = namesOf(true);
+  const failedNames = namesOf(false);
 
   const confirm = useCallback(async () => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
-    setFailedClubs([]);
+    setFailed([]);
     setUnexpected(null);
     try {
       const outcome = await deleteAccount();
       if (outcome.failed.length === 0) setOpen(false);
-      else setFailedClubs(outcome.failed.map((c) => c.clubName));
+      else setFailed(outcome.failed);
     } catch (error) {
       setUnexpected(humanMessage(error));
     } finally {
@@ -42,7 +80,11 @@ export function DeleteAccountSection() {
     <>
       <Button label="Supprimer mon compte" variant="danger" onPress={() => setOpen(true)} fullWidth accessibilityHint="Ouvre une confirmation avant toute suppression" />
       <Sheet visible={open} title="Supprimer mon compte" onClose={() => (busy ? undefined : setOpen(false))} focusTitle>
-        <AppText variant="body">Cette action est définitive. Ton compte sera supprimé sur cet iPhone et sur tous tes autres appareils.</AppText>
+        {mixed ? null : groups.map((g) => (
+          <AppText key={g.id} variant="body">
+            {g.text.intro}
+          </AppText>
+        ))}
 
         <AppText variant="headline" accessibilityRole="header">
           Profils concernés
@@ -60,25 +102,24 @@ export function DeleteAccountSection() {
           ))}
         </Card>
 
-        <AppText variant="headline" accessibilityRole="header">
-          Supprimé
-        </AppText>
-        {DELETED.map((line) => (
-          <AppText key={line} variant="callout">{`• ${line}`}</AppText>
+        {groups.map((g) => (
+          <View key={g.id} style={styles.group}>
+            {mixed ? (
+              <>
+                <AppText variant="title" accessibilityRole="header">{`${g.title} : ${g.clubs.map((c) => c.clubName).join(", ")}`}</AppText>
+                <AppText variant="body">{g.text.intro}</AppText>
+              </>
+            ) : null}
+            <Lines testID={mixed ? `delete-account-removed-${g.id}` : "delete-account-removed"} title="Supprimé" lines={g.text.removed} />
+            <Lines testID={mixed ? `delete-account-kept-${g.id}` : "delete-account-kept"} title="Conservé" lines={g.text.kept} note={g.text.note} />
+            {g.text.warning ? <Banner tone="warning" message={g.text.warning} /> : null}
+          </View>
         ))}
 
-        <AppText variant="headline" accessibilityRole="header">
-          Conservé
-        </AppText>
-        {KEPT.map((line) => (
-          <AppText key={line} variant="callout">{`• ${line}`}</AppText>
-        ))}
+        <AccountDeletionLink label="Voir le détail sur le site" />
 
-        <Banner tone="warning" message="Si un autre parent a accès à ces enfants avec le même lien, son accès sera aussi coupé." />
-
-        {failedClubs.length > 0 ? (
-          <Banner tone="danger" message={`Le compte n'a pas pu être supprimé pour : ${failedClubs.join(", ")}. Vérifie ta connexion puis réessaie.`} />
-        ) : null}
+        {expiredNames ? <Banner tone="danger" message={`Ta connexion a expiré : le compte n'a pas été supprimé pour ${expiredNames}. Reconnecte-toi, ou supprime-le depuis le site.`} /> : null}
+        {failedNames ? <Banner tone="danger" message={`Le compte n'a pas pu être supprimé pour : ${failedNames}. Vérifie ta connexion puis réessaie.`} /> : null}
         {unexpected ? <Banner tone="danger" message={unexpected} /> : null}
 
         <Button label="Supprimer définitivement" variant="danger" loading={busy} onPress={() => void confirm()} fullWidth />
@@ -87,3 +128,5 @@ export function DeleteAccountSection() {
     </>
   );
 }
+
+const styles = StyleSheet.create({ group: { gap: spacing.lg }, lines: { gap: spacing.sm } });

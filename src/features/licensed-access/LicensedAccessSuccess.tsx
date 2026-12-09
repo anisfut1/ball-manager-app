@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText, Button } from "@/components/ui";
 import { colors, spacing } from "@/design";
+import { AccountDeletionLink } from "@/features/account/AccountDeletionLink";
 import { useReducedMotion } from "./useReducedMotion";
 
 /** Pastille de confirmation : apparition douce (instantanée si animations réduites). */
@@ -68,6 +69,7 @@ export function LicensedAccountPending({ firstName, onBack }: { firstName: strin
       <AppText variant="callout" tone="muted" style={styles.center}>
         Ton compte est prêt. Pour protéger le profil de {firstName}, un responsable du club valide le rattachement. Reconnecte-toi dès qu&apos;il a accepté.
       </AppText>
+      <AccountDeletionLink label="Supprimer mon compte" />
     </Panel>
   );
 }

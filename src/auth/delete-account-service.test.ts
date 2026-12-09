@@ -39,6 +39,48 @@ describe("deleteAccount (service)", () => {
     const outcome = await deleteAccount(api, state, async (_next, slug) => void removed.push(slug));
     expect(removed).toEqual(["club-b"]);
     expect(Object.keys(outcome.state.clubs)).toEqual(["club-a"]);
-    expect(outcome.failed).toEqual([{ clubSlug: "club-a", clubName: "CLUB-A" }]);
+    expect(outcome.failed).toEqual([{ clubSlug: "club-a", clubName: "CLUB-A", expired: false }]);
+  });
+});
+
+const account = (clubSlug: string, email: string | null): ClubSession => ({ ...club(clubSlug), secret: `entete.${clubSlug}.signature`, account: { refreshToken: `refresh-${clubSlug}`, expiresAt: "2099-01-01T00:00:00.000Z", email } });
+const accounts = (a: string | null, b: string | null): SessionState => ({ v: 1, active: "club-a", clubs: { "club-a": account("club-a", a), "club-b": account("club-b", b) } });
+const DELETED: DeleteAccountResult = { kind: "deleted" };
+const EXPIRED: DeleteAccountResult = { kind: "session_invalid" };
+
+async function run(start: SessionState, replies: Record<string, DeleteAccountResult>) {
+  const cleared: string[] = [];
+  const outcome = await deleteAccount({ deleteAccount: async (slug) => replies[slug]! }, start, async (_next, slug) => void cleared.push(slug));
+  return { cleared: cleared.sort(), kept: Object.keys(outcome.state.clubs), failed: outcome.failed.map((f) => f.clubSlug), outcome };
+}
+
+describe("deleteAccount (service) — compte suivi dans plusieurs clubs", () => {
+  it.each([
+    ["204 puis 401", DELETED, EXPIRED],
+    ["401 puis 204", EXPIRED, DELETED],
+    ["204 puis erreur serveur", DELETED, failed],
+    ["erreur serveur puis 204", failed, DELETED],
+  ])("même e-mail, %s : les deux clubs sont retirés et nettoyés, aucun échec", async (_label, first, second) => {
+    const result = await run(accounts("parent@exemple.test", " Parent@Exemple.test "), { "club-a": first, "club-b": second });
+    expect(result).toMatchObject({ cleared: ["club-a", "club-b"], kept: [], failed: [] });
+  });
+
+  it("401 sans aucun 204 : échec signalé comme connexion expirée, clubs conservés", async () => {
+    const result = await run(accounts("parent@exemple.test", "parent@exemple.test"), { "club-a": EXPIRED, "club-b": EXPIRED });
+    expect(result).toMatchObject({ cleared: [], kept: ["club-a", "club-b"], failed: ["club-a", "club-b"] });
+    expect(result.outcome.failed.map((f) => f.expired)).toEqual([true, true]);
+  });
+
+  it.each([
+    ["deux comptes différents", "parent@exemple.test", "autre@exemple.test"],
+    ["e-mail inconnu", null, null],
+  ])("%s : le 204 de l'un ne vaut pas suppression de l'autre", async (_label, a, b) => {
+    const result = await run(accounts(a, b), { "club-a": DELETED, "club-b": EXPIRED });
+    expect(result).toMatchObject({ cleared: ["club-a"], kept: ["club-b"], failed: ["club-b"] });
+  });
+
+  it("lien personnel inchangé : un 401 retire le club, sans échec", async () => {
+    const result = await run(state, { "club-a": EXPIRED, "club-b": EXPIRED });
+    expect(result).toMatchObject({ cleared: ["club-a", "club-b"], kept: [], failed: [] });
   });
 });

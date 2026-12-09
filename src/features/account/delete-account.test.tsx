@@ -1,6 +1,7 @@
 import { Text } from "react-native";
+import * as WebBrowser from "expo-web-browser";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import createClient from "openapi-fetch";
 import type { paths } from "@/api/generated/schema";
@@ -15,6 +16,7 @@ import { DeleteAccountSection } from "./DeleteAccountSection";
 
 // Aucun appel réseau réel : `fetch` est simulé, la vraie route de suppression n'est JAMAIS appelée.
 jest.mock("expo-notifications", () => ({}));
+jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn(() => Promise.resolve({ type: "opened" })), openAuthSessionAsync: jest.fn() }));
 jest.mock("@/auth/secure-storage", () => {
   const actual = jest.requireActual("@/auth/secure-storage");
   return { ...actual, secureStorage: actual.memoryStorage() };
@@ -34,6 +36,12 @@ const CLUB_A = club("club-a", "Club A", SENTINEL_A, [LEA]);
 const CLUB_B = club("club-b", "Club B", SENTINEL_B, [TOM]);
 const stateOf = (...clubs: ClubSession[]): SessionState => ({ v: 1, active: clubs[0]!.clubSlug, clubs: Object.fromEntries(clubs.map((c) => [c.clubSlug, c])) });
 
+// Sessions par compte (e-mail + mot de passe) : jeton d'accès au format JWT, jeton de rafraîchissement.
+function accountClub(clubSlug: string, clubName: string, letter: string, email: string, people: ClubSession["people"]): ClubSession {
+  return { ...club(clubSlug, clubName, `entete.sentinelle_jwt_${letter}.signature`, people), account: { refreshToken: `sentinelle_refresh_${letter}`, expiresAt: "2099-01-01T00:00:00.000Z", email } };
+}
+const ACCOUNT_A = accountClub("club-a", "Club A", "a", "parent@exemple.test", [LEA]);
+
 type Reply = "204" | "401" | "500" | "network";
 let deleteReplies: Record<string, Reply[]>;
 let log: string[];
@@ -46,13 +54,18 @@ function installNetwork(state: SessionState) {
     const { pathname } = new URL(request.url);
     log.push(`${request.method} ${pathname}`);
     const slug = /\/clubs\/([^/]+)/.exec(pathname)?.[1] ?? "";
-    if (request.method === "DELETE" && pathname.endsWith("/auth/me")) {
+    if (request.method === "DELETE" && (pathname.endsWith("/auth/me") || pathname.endsWith("/account"))) {
       const reply = deleteReplies[slug]?.shift() ?? "204";
       if (reply === "network") throw new TypeError("Network request failed");
       if (reply === "204") return new Response(null, { status: 204 });
-      return json(Number(reply), { error: { code: reply === "401" ? "SESSION_INVALID" : "INTERNAL", message: "x" } });
+      const unauthorized = pathname.endsWith("/account") ? "SESSION_EXPIRED" : "SESSION_INVALID";
+      return json(Number(reply), { error: { code: reply === "401" ? unauthorized : "INTERNAL", message: "x" } });
     }
     if (request.method === "GET" && pathname.endsWith("/auth/session")) return json(200, { people: state.clubs[slug]?.people ?? [] });
+    if (request.method === "GET" && pathname.endsWith("/account")) {
+      const session = state.clubs[slug];
+      return json(200, { id: "compte", email: session?.account?.email ?? null, people: (session?.people ?? []).map((p) => ({ ...p, status: "active" })) });
+    }
     return json(404, { error: { code: "NOT_FOUND", message: "x" } });
   };
   setApiClientForTests(createClient<paths>({ baseUrl: "https://api.test", fetch: fetchMock as unknown as typeof fetch }));
@@ -101,6 +114,7 @@ beforeEach(async () => {
   statuses = [];
   clearAccountDeletedNotice();
   setPendingDestination(null);
+  jest.mocked(WebBrowser.openBrowserAsync).mockClear();
   for (const key of Object.keys(storage.dump())) await storage.remove(key);
 });
 afterEach(() => setApiClientForTests(null));
@@ -216,5 +230,90 @@ describe("Supprimer mon compte — exécution (un club par un, dans l'ordre)", (
     });
     await waitFor(() => expect(screen.getByTestId("status").props.children).toBe("UNAUTHENTICATED"));
     expect(deleteCalls()).toHaveLength(2);
+  });
+});
+
+const removed = () => within(screen.getByTestId("delete-account-removed"));
+const kept = () => within(screen.getByTestId("delete-account-kept"));
+const DETAIL = "Voir le détail sur le site";
+
+async function expectDetailLink() {
+  await fireEvent.press(screen.getByRole("link", { name: DETAIL }));
+  expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://www.ball-manager.fr/suppression-compte");
+}
+
+describe("Supprimer mon compte — texte selon le mode de connexion", () => {
+  it("compte : ne promet pas d'effacer le téléphone ni la photo, dit ce qui reste, renvoie vers le site", async () => {
+    await mount(stateOf(ACCOUNT_A));
+    await openConfirmation();
+    expect(screen.queryByText("• Ton e-mail, ton téléphone et ta photo")).toBeNull();
+    expect(screen.getByText("Cette action est définitive. Ton compte sera supprimé sur cet iPhone et sur tous tes autres appareils.")).toBeTruthy();
+    expect(removed().queryByText(/téléphone/i)).toBeNull();
+    expect(removed().queryByText(/photo/i)).toBeNull();
+    for (const line of ["Ton compte, avec ton e-mail de connexion et ton mot de passe", "Tes rattachements aux licenciés, dans tous tes clubs", "Les rôles de ton compte dans les clubs", "Les jetons de notification de ton compte"]) {
+      expect(removed().getByText(`• ${line}`)).toBeTruthy();
+    }
+    expect(kept().getByText("• La fiche licencié, gérée par le club, avec l'e-mail, le téléphone et la photo qu'elle contient")).toBeTruthy();
+    expect(kept().getByText("• Les liens personnels envoyés par le club")).toBeTruthy();
+    expect(kept().getByText("Pour faire effacer cet e-mail, ce téléphone et cette photo, écris-nous : voir le détail sur le site.")).toBeTruthy();
+    expect(screen.queryByText(/autre parent/i)).toBeNull();
+    await expectDetailLink();
+  });
+
+  it("lien personnel : le texte validé, l'avertissement « autre parent » et le lien vers le site", async () => {
+    await mount(stateOf(CLUB_A));
+    await openConfirmation();
+    expect(screen.getByText("Cette action est définitive. Ton accès sera supprimé sur cet iPhone et sur tous tes autres appareils.")).toBeTruthy();
+    for (const line of ["Ton accès par lien personnel, sur cet iPhone et sur tous tes autres appareils (et sur le web)", "Ton e-mail, ton téléphone et ta photo", "Tes rôles dans le club (coach, administrateur, coordinateur des dérogations)"]) {
+      expect(removed().getByText(`• ${line}`)).toBeTruthy();
+    }
+    for (const line of ["La fiche sportive gérée par le club", "Ton nom et ton numéro de licence, pour les feuilles de match et les historiques", "Un compte e-mail et mot de passe, s'il en existe un : il garde son accès"]) {
+      expect(kept().getByText(`• ${line}`)).toBeTruthy();
+    }
+    expect(screen.getByText("Si un autre parent a accès à ces enfants avec le même lien, son accès sera aussi coupé.")).toBeTruthy();
+    await expectDetailLink();
+  });
+
+  it("les deux modes sur le même téléphone : deux blocs titrés par leurs clubs", async () => {
+    await mount(stateOf(ACCOUNT_A, CLUB_B));
+    await openConfirmation();
+    expect(screen.getByRole("header", { name: "Avec ton compte : Club A" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Avec un lien personnel : Club B" })).toBeTruthy();
+    expect(screen.getByText("• Ton compte, avec ton e-mail de connexion et ton mot de passe")).toBeTruthy();
+    expect(screen.getByText("• Ton e-mail, ton téléphone et ta photo")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: DETAIL })).toHaveLength(1);
+  });
+});
+
+describe("Supprimer mon compte — un compte, plusieurs clubs", () => {
+  const A = accountClub("club-a", "Club A", "a", "Rida@x.fr", [LEA]);
+  const B = accountClub("club-b", "Club B", "b", "rida@x.fr", [TOM]);
+  const EXPIRED_MESSAGE = "Ta connexion a expiré : le compte n'a pas été supprimé pour Club A, Club B. Reconnecte-toi, ou supprime-le depuis le site.";
+
+  it("204 puis 401, e-mails à la casse différente : succès, et plus aucun jeton sur le téléphone", async () => {
+    deleteReplies = { "club-a": ["204"], "club-b": ["401"] };
+    await mount(stateOf(A, B));
+    expect(stored()).toContain("sentinelle_jwt_b");
+    expect(stored()).toContain("sentinelle_refresh_b");
+    await openConfirmation();
+    await confirm();
+    await waitFor(() => expect(screen.getByTestId("status").props.children).toBe("UNAUTHENTICATED"));
+    expect(screen.getByText("Ton compte a été supprimé.")).toBeTruthy();
+    expect(screen.queryByText(/n'a pas (pu )?été supprimé/)).toBeNull();
+    expect(stored()).not.toContain("sentinelle_jwt");
+    expect(stored()).not.toContain("sentinelle_refresh");
+    expect(deleteCalls()).toEqual(["DELETE /v1/public/clubs/club-a/account", "DELETE /v1/public/clubs/club-b/account"]);
+  });
+
+  it("401 sans aucun 204 : échec, clubs et jetons conservés, message dédié, pas d'annonce de suppression", async () => {
+    deleteReplies = { "club-a": ["401"], "club-b": ["401"] };
+    await mount(stateOf(A, B));
+    await openConfirmation();
+    await confirm();
+    await waitFor(() => expect(screen.getByText(EXPIRED_MESSAGE)).toBeTruthy());
+    expect(screen.queryByText("Ton compte a été supprimé.")).toBeNull();
+    expect(screen.queryByText(/Vérifie ta connexion/)).toBeNull();
+    expect(stored()).toContain("sentinelle_jwt_a");
+    expect(stored()).toContain("sentinelle_refresh_b");
   });
 });
