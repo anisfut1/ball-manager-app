@@ -1,7 +1,7 @@
 {
   "name": "ball-manager-app",
   "main": "expo-router/entry",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
     "@tanstack/react-query": "^5.108.4",
