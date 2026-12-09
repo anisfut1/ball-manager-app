@@ -42,7 +42,7 @@ function accountClub(clubSlug: string, clubName: string, letter: string, email: 
 }
 const ACCOUNT_A = accountClub("club-a", "Club A", "a", "parent@exemple.test", [LEA]);
 
-type Reply = "204" | "401" | "500" | "network";
+type Reply = "204" | "401" | "403" | "500" | "network";
 let deleteReplies: Record<string, Reply[]>;
 let log: string[];
 let statuses: string[];
@@ -58,6 +58,7 @@ function installNetwork(state: SessionState) {
       const reply = deleteReplies[slug]?.shift() ?? "204";
       if (reply === "network") throw new TypeError("Network request failed");
       if (reply === "204") return new Response(null, { status: 204 });
+      if (reply === "403") return json(403, { error: { code: "ADMIN_ACCOUNT", message: "message du back" } });
       const unauthorized = pathname.endsWith("/account") ? "SESSION_EXPIRED" : "SESSION_INVALID";
       return json(Number(reply), { error: { code: reply === "401" ? unauthorized : "INTERNAL", message: "x" } });
     }
@@ -315,5 +316,55 @@ describe("Supprimer mon compte — un compte, plusieurs clubs", () => {
     expect(screen.queryByText(/Vérifie ta connexion/)).toBeNull();
     expect(stored()).toContain("sentinelle_jwt_a");
     expect(stored()).toContain("sentinelle_refresh_b");
+  });
+});
+
+describe("Supprimer mon compte — refus ADMIN_ACCOUNT", () => {
+  const ADMIN_MESSAGE = "Tu es administrateur d'un club : demande à un autre administrateur de te retirer ce rôle, ou écris à contact@ball-manager.fr.";
+  const A = accountClub("club-a", "Club A", "a", "admin@exemple.test", [LEA]);
+  const B = accountClub("club-b", "Club B", "b", "admin@exemple.test", [TOM]);
+
+  async function refuse(state: SessionState) {
+    await mount(state);
+    await openConfirmation();
+    await confirm();
+    await waitFor(() => expect(screen.getByText(ADMIN_MESSAGE)).toBeTruthy());
+  }
+
+  it("un club : message validé, ni « Vérifie ta connexion » ni « Réessayer », club et session conservés", async () => {
+    deleteReplies = { "club-a": ["403"] };
+    await refuse(stateOf(A));
+    expect(screen.queryByText(/Vérifie ta connexion/)).toBeNull();
+    expect(screen.queryByText(/Réessayer/i)).toBeNull();
+    expect(screen.queryByText("Ton compte a été supprimé.")).toBeNull();
+    expect(screen.getByTestId("status").props.children).toBe("AUTHENTICATED");
+    expect(stored()).toContain("sentinelle_jwt_a");
+    expect(stored()).toContain("sentinelle_refresh_a");
+  });
+
+  it("deux clubs : message une seule fois, un seul appel, aucun club retiré", async () => {
+    deleteReplies = { "club-a": ["403"] };
+    await refuse(stateOf(A, B));
+    expect(screen.getAllByText(ADMIN_MESSAGE)).toHaveLength(1);
+    expect(deleteCalls()).toEqual(["DELETE /v1/public/clubs/club-a/account"]);
+    expect(stored()).toContain("sentinelle_jwt_a");
+    expect(stored()).toContain("sentinelle_jwt_b");
+  });
+
+  it("un lien personnel + un compte admin : le compte est traité d'abord, refus, aucun club supprimé", async () => {
+    deleteReplies = { "club-b": ["403"] };
+    await refuse(stateOf(CLUB_A, accountClub("club-b", "Club B", "b", "admin@exemple.test", [TOM])));
+    expect(deleteCalls()).toEqual(["DELETE /v1/public/clubs/club-b/account"]);
+    expect(stored()).toContain(SENTINEL_A);
+    expect(stored()).toContain("sentinelle_jwt_b");
+  });
+
+  it("sentinelle réseau : « Vérifie ta connexion » inchangé", async () => {
+    deleteReplies = { "club-a": ["network"] };
+    await mount(stateOf(A));
+    await openConfirmation();
+    await confirm();
+    await waitFor(() => expect(screen.getByText(/Vérifie ta connexion/)).toBeTruthy());
+    expect(screen.queryByText(ADMIN_MESSAGE)).toBeNull();
   });
 });

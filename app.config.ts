@@ -13,10 +13,20 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
  * L'environnement APNs RÉEL d'un jeton est relu à l'exécution
  * (src/push/apns-environment.ts), jamais déduit de cette variable.
  */
-const VARIANT = process.env.APP_VARIANT === "development" ? "development" : process.env.APP_VARIANT === "preview" ? "preview" : "production";
+const VARIANT =
+  process.env.APP_VARIANT === "development"
+    ? "development"
+    : process.env.APP_VARIANT === "preview"
+      ? "preview"
+      : "production";
 
 /** Domaines Universal Links : uniquement ceux où l'AASA répond réellement (voir docs/UNIVERSAL_LINKS.md). */
-const ASSOCIATED_DOMAINS = (process.env.BM_ASSOCIATED_DOMAINS ?? "www.ball-manager.fr").split(",").map((d: string) => d.trim()).filter(Boolean);
+const ASSOCIATED_DOMAINS = (
+  process.env.BM_ASSOCIATED_DOMAINS ?? "www.ball-manager.fr"
+)
+  .split(",")
+  .map((d: string) => d.trim())
+  .filter(Boolean);
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -24,7 +34,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: "ball-manager-app",
   // Projet EAS @rmessas-team/ball-manager-app (créé le 2026-10-13). Valeurs publiques, pas des secrets.
   owner: "rmessas-team",
-  version: "1.0.6",
+  version: "1.0.7",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "ballmanager",
@@ -40,10 +50,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     privacyManifests: {
       NSPrivacyTracking: false,
       NSPrivacyAccessedAPITypes: [
-        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults", NSPrivacyAccessedAPITypeReasons: ["CA92.1"] },
-        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp", NSPrivacyAccessedAPITypeReasons: ["C617.1", "0A2A.1", "3B52.1"] },
-        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime", NSPrivacyAccessedAPITypeReasons: ["35F9.1"] },
-        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace", NSPrivacyAccessedAPITypeReasons: ["E174.1", "85F4.1"] },
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults",
+          NSPrivacyAccessedAPITypeReasons: ["CA92.1"],
+        },
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp",
+          NSPrivacyAccessedAPITypeReasons: ["C617.1", "0A2A.1", "3B52.1"],
+        },
+        {
+          NSPrivacyAccessedAPIType:
+            "NSPrivacyAccessedAPICategorySystemBootTime",
+          NSPrivacyAccessedAPITypeReasons: ["35F9.1"],
+        },
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace",
+          NSPrivacyAccessedAPITypeReasons: ["E174.1", "85F4.1"],
+        },
       ],
     },
     infoPlist: {
@@ -76,7 +99,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-router",
     // Pas de biométrie : aucune permission Face ID déclarée.
     ["expo-secure-store", { faceIDPermission: false }],
-    ["expo-notifications", { mode: VARIANT === "development" ? "development" : "production" }],
+    [
+      "expo-notifications",
+      { mode: VARIANT === "development" ? "development" : "production" },
+    ],
     [
       "expo-splash-screen",
       {
