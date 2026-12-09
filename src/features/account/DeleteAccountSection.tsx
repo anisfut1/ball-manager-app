@@ -4,23 +4,24 @@ import { useSession } from "@/auth/SessionProvider";
 import { AppText, Banner, Button, Card, Sheet } from "@/components/ui";
 import { humanMessage } from "@/api/errors";
 import { spacing } from "@/design";
+import { thisPhone } from "@/lib/device-wording";
 import { AccountDeletionLink } from "./AccountDeletionLink";
 
 /** Ce que fait réellement la suppression, selon la connexion du club (ball-manager-back : `DELETE …/account` ou `…/auth/me`). */
-const ACCOUNT_TEXT = {
-  intro: "Cette action est définitive. Ton compte sera supprimé sur cet iPhone et sur tous tes autres appareils.",
+const accountText = (phone: string) => ({
+  intro: `Cette action est définitive. Ton compte sera supprimé sur ${phone} et sur tous tes autres appareils.`,
   removed: ["Ton compte, avec ton e-mail de connexion et ton mot de passe", "Tes rattachements aux licenciés, dans tous tes clubs", "Les rôles de ton compte dans les clubs", "Les jetons de notification de ton compte"],
   kept: ["La fiche licencié, gérée par le club, avec l'e-mail, le téléphone et la photo qu'elle contient", "Les liens personnels envoyés par le club"],
   note: "Pour faire effacer cet e-mail, ce téléphone et cette photo, écris-nous : voir le détail sur le site.",
   warning: null,
-};
-const LINK_TEXT = {
-  intro: "Cette action est définitive. Ton accès sera supprimé sur cet iPhone et sur tous tes autres appareils.",
-  removed: ["Ton accès par lien personnel, sur cet iPhone et sur tous tes autres appareils (et sur le web)", "Ton e-mail, ton téléphone et ta photo", "Tes rôles dans le club (coach, administrateur, coordinateur des dérogations)"],
+});
+const linkText = (phone: string) => ({
+  intro: `Cette action est définitive. Ton accès sera supprimé sur ${phone} et sur tous tes autres appareils.`,
+  removed: [`Ton accès par lien personnel, sur ${phone} et sur tous tes autres appareils (et sur le web)`, "Ton e-mail, ton téléphone et ta photo", "Tes rôles dans le club (coach, administrateur, coordinateur des dérogations)"],
   kept: ["La fiche sportive gérée par le club", "Ton nom et ton numéro de licence, pour les feuilles de match et les historiques", "Un compte e-mail et mot de passe, s'il en existe un : il garde son accès"],
   note: null,
   warning: "Si un autre parent a accès à ces enfants avec le même lien, son accès sera aussi coupé.",
-};
+});
 
 function Lines({ title, lines, note, testID }: { title: string; lines: string[]; note?: string | null; testID: string }) {
   return (
@@ -49,8 +50,8 @@ export function DeleteAccountSection() {
   const running = useRef(false);
   const clubs = Object.values(state.clubs);
   const groups = [
-    { id: "account", title: "Avec ton compte", clubs: clubs.filter((c) => c.account), text: ACCOUNT_TEXT },
-    { id: "link", title: "Avec un lien personnel", clubs: clubs.filter((c) => !c.account), text: LINK_TEXT },
+    { id: "account", title: "Avec ton compte", clubs: clubs.filter((c) => c.account), text: accountText(thisPhone()) },
+    { id: "link", title: "Avec un lien personnel", clubs: clubs.filter((c) => !c.account), text: linkText(thisPhone()) },
   ].filter((g) => g.clubs.length > 0);
   const mixed = groups.length > 1;
   const namesOf = (expired: boolean) => failed.filter((f) => f.expired === expired).map((f) => f.clubName).join(", ");
