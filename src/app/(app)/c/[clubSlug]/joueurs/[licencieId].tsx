@@ -7,9 +7,9 @@ import { useQuery } from "@tanstack/react-query";
 import { clubSpaceApi } from "@/api/endpoints/clubSpace";
 import { TABLE_ROLES } from "@/api/endpoints/tables";
 import type { Dto } from "@/api/types";
-import { humanMessage } from "@/api/errors";
+import { ApiError, humanMessage } from "@/api/errors";
 import { queryKeys } from "@/api/queryKeys";
-import { AppText, Badge, CardSkeletons, ErrorState, Screen, SectionHeader, initials } from "@/components/ui";
+import { AppText, Badge, CardSkeletons, EmptyState, ErrorState, Screen, SectionHeader, initials } from "@/components/ui";
 import { colors, radius, shadows, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { MATCH_TZ } from "@/features/matches/match-model";
@@ -33,12 +33,15 @@ export default function PlayerScreen() {
   const query = useQuery({ queryKey: queryKeys.player(club.slug, licencieId), queryFn: () => clubSpaceApi.player(club.slug, licencieId) });
   const base = `/c/${club.slug}/matchs`;
   const p = query.data;
+  // 404 : fiche d'un mineur (ou inconnue) pour un visiteur sans preuve, inutile de réessayer.
+  const unavailable = query.error instanceof ApiError && query.error.status === 404;
 
   return (
     <Screen edges={[]} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
       <Stack.Screen options={{ headerShown: true, title: "Fiche joueur", headerBackTitle: "Retour" }} />
       {query.isPending ? <CardSkeletons count={3} /> : null}
-      {query.error ? <ErrorState message={humanMessage(query.error)} onRetry={() => void query.refetch()} /> : null}
+      {unavailable ? <EmptyState icon="person-outline" title="Fiche non disponible" message="Cette fiche n'est pas accessible." /> : null}
+      {query.error && !unavailable ? <ErrorState message={humanMessage(query.error)} onRetry={() => void query.refetch()} /> : null}
       {p ? (
         <>
           <View style={[styles.hero, { backgroundColor: colors.night }]}>

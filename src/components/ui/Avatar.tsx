@@ -4,9 +4,9 @@ import { colors } from "@/design";
 import { AppText } from "./AppText";
 
 export function initials(firstName: string, lastName?: string | null): string {
-  const a = firstName.trim().charAt(0);
-  const b = (lastName ?? "").trim().charAt(0);
-  return `${a}${b}`.toUpperCase() || "?";
+  // Première lettre ou chiffre : « M. » donne « M », jamais de ponctuation dans les initiales.
+  const first = (name: string) => /[\p{L}\p{N}]/u.exec(name)?.[0] ?? "";
+  return `${first(firstName)}${first(lastName ?? "")}`.toUpperCase() || "?";
 }
 
 export function Avatar({ firstName, lastName, photoUrl, size = 36 }: { firstName: string; lastName?: string | null; photoUrl?: string | null; size?: number }) {

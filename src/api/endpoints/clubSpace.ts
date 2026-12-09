@@ -30,15 +30,15 @@ const path = (clubSlug: string) => ({ path: { clubSlug } });
 
 export const clubSpaceApi = {
   home: (clubSlug: string, as: string) => call(clubSlug, () => api().GET("/v1/public/clubs/{clubSlug}/home", { params: path(clubSlug), headers: auth(clubSlug, as) })),
-  tableLeaderboard: (clubSlug: string) => call(null, () => api().GET("/v1/public/clubs/{clubSlug}/table-leaderboard", { params: path(clubSlug) })),
+  tableLeaderboard: (clubSlug: string) => call(null, () => api().GET("/v1/public/clubs/{clubSlug}/table-leaderboard", { params: path(clubSlug), headers: auth(clubSlug) })),
   matches: (clubSlug: string, query: MatchesQuery) =>
-    call(null, () => api().GET("/v1/public/clubs/{clubSlug}/matches", { params: { path: { clubSlug }, query } })).then((r) => r.matches),
+    call(null, () => api().GET("/v1/public/clubs/{clubSlug}/matches", { params: { path: { clubSlug }, query }, headers: auth(clubSlug) })).then((r) => r.matches),
   /** Tous les matchs d'une fenêtre (paginés jusqu'au bout : jamais de saison tronquée). */
   allMatches: async (clubSlug: string, query: Omit<MatchesQuery, "limit" | "offset">): Promise<MatchListItem[]> => {
     const out: MatchListItem[] = [];
     for (let page = 0; page < MAX_PAGES; page++) {
       const offset = page * PAGE;
-      const r = await call(null, () => api().GET("/v1/public/clubs/{clubSlug}/matches", { params: { path: { clubSlug }, query: { ...query, limit: PAGE, offset } } }));
+      const r = await call(null, () => api().GET("/v1/public/clubs/{clubSlug}/matches", { params: { path: { clubSlug }, query: { ...query, limit: PAGE, offset } }, headers: auth(clubSlug) }));
       out.push(...r.matches);
       if (r.matches.length < PAGE || offset + PAGE >= r.pagination.total) break;
     }
@@ -46,6 +46,6 @@ export const clubSpaceApi = {
   },
   matchDocuments: (clubSlug: string, matchId: string) =>
     call(null, () => api().GET("/v1/public/clubs/{clubSlug}/matches/{matchId}/documents", { params: { path: { clubSlug, matchId } } })).then((r) => r.documents),
-  player: (clubSlug: string, licencieId: string) => call(null, () => api().GET("/v1/public/clubs/{clubSlug}/players/{licencieId}", { params: { path: { clubSlug, licencieId } } })),
+  player: (clubSlug: string, licencieId: string) => call(null, () => api().GET("/v1/public/clubs/{clubSlug}/players/{licencieId}", { params: { path: { clubSlug, licencieId } }, headers: auth(clubSlug) })),
   standings: (clubSlug: string) => call(null, () => api().GET("/v1/public/clubs/{clubSlug}/standings", { params: path(clubSlug) })).then((r) => r.standings),
 };
