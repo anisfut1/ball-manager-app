@@ -8,6 +8,8 @@ import { thisPhone } from "@/lib/device-wording";
 import { AccountDeletionLink } from "./AccountDeletionLink";
 
 /** Ce que fait réellement la suppression, selon la connexion du club (ball-manager-back : `DELETE …/account` ou `…/auth/me`). */
+const ADMIN_REFUSED_MESSAGE = "Tu es administrateur d'un club : demande à un autre administrateur de te retirer ce rôle, ou écris à contact@ball-manager.fr.";
+
 const accountText = (phone: string) => ({
   intro: `Cette action est définitive. Ton compte sera supprimé sur ${phone} et sur tous tes autres appareils.`,
   removed: ["Ton compte, avec ton e-mail de connexion et ton mot de passe", "Tes rattachements aux licenciés, dans tous tes clubs", "Les rôles de ton compte dans les clubs", "Les jetons de notification de ton compte"],
@@ -46,6 +48,7 @@ export function DeleteAccountSection() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<{ clubName: string; expired: boolean }[]>([]);
+  const [adminRefused, setAdminRefused] = useState(false);
   const [unexpected, setUnexpected] = useState<string | null>(null);
   const running = useRef(false);
   const clubs = Object.values(state.clubs);
@@ -63,11 +66,13 @@ export function DeleteAccountSection() {
     running.current = true;
     setBusy(true);
     setFailed([]);
+    setAdminRefused(false);
     setUnexpected(null);
     try {
       const outcome = await deleteAccount();
-      if (outcome.failed.length === 0) setOpen(false);
-      else setFailed(outcome.failed);
+      setAdminRefused(outcome.adminRefused);
+      setFailed(outcome.failed);
+      if (!outcome.adminRefused && outcome.failed.length === 0) setOpen(false);
     } catch (error) {
       setUnexpected(humanMessage(error));
     } finally {
@@ -120,6 +125,7 @@ export function DeleteAccountSection() {
 
         {expiredNames ? <Banner tone="danger" message={`Ta connexion a expiré : le compte n'a pas été supprimé pour ${expiredNames}. Reconnecte-toi, ou supprime-le depuis le site.`} /> : null}
         {failedNames ? <Banner tone="danger" message={`Le compte n'a pas pu être supprimé pour : ${failedNames}. Vérifie ta connexion puis réessaie.`} /> : null}
+        {adminRefused ? <Banner tone="danger" message={ADMIN_REFUSED_MESSAGE} /> : null}
         {unexpected ? <Banner tone="danger" message={unexpected} /> : null}
 
         <Button label="Supprimer définitivement" variant="danger" loading={busy} onPress={() => void confirm()} fullWidth />

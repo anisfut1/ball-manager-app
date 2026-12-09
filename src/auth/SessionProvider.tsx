@@ -286,7 +286,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             forgetPushRegistration(clubSlug);
             await clearClubLocally(next, clubSlug);
           });
-          if (outcome.failed.length === 0) markAccountDeleted();
+          if (outcome.failed.length === 0 && !outcome.adminRefused) markAccountDeleted();
           dispatch({ type: "SIGNED_OUT", state: outcome.state });
           return outcome;
         })().finally(() => {

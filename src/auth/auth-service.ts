@@ -252,7 +252,11 @@ export interface DeleteAccountOutcome {
   state: SessionState;
   /** Clubs dont la suppression n'a pas eu lieu : leur session est intacte. `expired` : jeton de compte refusé. */
   failed: { clubSlug: string; clubName: string; expired: boolean }[];
+  /** Le back a refusé (403 ADMIN_ACCOUNT) : compte administrateur, valable pour tout le compte. La boucle s'est arrêtée. */
+  adminRefused: boolean;
 }
+
+const isAdminRefusal = (result: DeleteAccountResult): boolean => result.kind === "failed" && result.error.status === 403 && result.error.code === "ADMIN_ACCOUNT";
 
 const accountEmailOf = (session: ClubSession): string | null => session.account?.email?.trim().toLowerCase() || null;
 
@@ -263,6 +267,8 @@ const accountEmailOf = (session: ClubSession): string | null => session.account?
  *  - Compte : il est unique pour tous ses clubs. Un 204 vaut pour tous les clubs du même e-mail,
  *    quelle que soit leur réponse. Sans aucun 204, un 401 est un échec : le serveur répond pareil
  *    pour un compte supprimé et pour un jeton expiré, rien ne prouve alors la suppression.
+ *  - Les clubs en mode compte passent AVANT les liens personnels : un refus ADMIN_ACCOUNT (403, valable pour
+ *    tout le compte) arrête la boucle avant toute suppression d'un lien personnel.
  */
 export async function deleteAccount(api: DeleteAccountApi, state: SessionState, onClubRemoved: (next: SessionState, clubSlug: string) => Promise<void>): Promise<DeleteAccountOutcome> {
   let next = state;
@@ -272,8 +278,14 @@ export async function deleteAccount(api: DeleteAccountApi, state: SessionState, 
     next = withoutClub(next, clubSlug);
     await onClubRemoved(next, clubSlug);
   };
-  for (const session of Object.values(state.clubs)) {
+  let adminRefused = false;
+  const sessions = Object.values(state.clubs);
+  for (const session of [...sessions.filter((c) => c.account), ...sessions.filter((c) => !c.account)]) {
     const result = await api.deleteAccount(session.clubSlug, session.secret);
+    if (isAdminRefusal(result)) {
+      adminRefused = true;
+      break;
+    }
     const email = accountEmailOf(session);
     if (result.kind === "deleted") {
       if (email) deletedAccounts.add(email);
@@ -291,5 +303,5 @@ export async function deleteAccount(api: DeleteAccountApi, state: SessionState, 
     if (email && deletedAccounts.has(email)) await remove(session.clubSlug);
     else failed.push({ clubSlug: session.clubSlug, clubName: session.clubName, expired: kind === "session_invalid" });
   }
-  return { state: next, failed };
+  return { state: next, failed, adminRefused };
 }
