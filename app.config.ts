@@ -47,7 +47,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: "ball-manager-app",
   // Projet EAS @rmessas-team/ball-manager-app (créé le 2026-10-13). Valeurs publiques, pas des secrets.
   owner: "rmessas-team",
-  version: "1.0.7",
+  version: "1.0.8",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "ballmanager",
