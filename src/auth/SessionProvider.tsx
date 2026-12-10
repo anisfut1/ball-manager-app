@@ -306,6 +306,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async (next: SessionState, clubSlug: string) => {
       newEpoch(clubSlug);
       allowPush(clubSlug);
+      // Nouvelle session : le jeton est à renvoyer, même s'il n'a pas changé (effet de PushBridge).
+      forgetPushRegistration(clubSlug);
       clearAccountDeletedNotice();
       dispatchRefusal({ type: "SIGNED_IN", clubSlug });
       await persist(next);
