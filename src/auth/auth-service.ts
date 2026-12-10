@@ -235,11 +235,12 @@ export async function logout(deps: AuthDeps, state: SessionState, clubSlug: stri
   return withoutClub(state, clubSlug);
 }
 
-export async function removePerson(deps: AuthDeps, state: SessionState, clubSlug: string, licencieId: string): Promise<SessionState> {
+/** Dernière personne retirée : `leave` est le chemin de déconnexion du club. */
+export async function removePerson(deps: AuthDeps, state: SessionState, clubSlug: string, licencieId: string, leave: (deps: AuthDeps, state: SessionState, clubSlug: string) => Promise<SessionState> = logout): Promise<SessionState> {
   const session = state.clubs[clubSlug];
   if (!session) return state;
   const people = session.people.filter((p) => p.licencieId !== licencieId);
-  if (people.length === 0) return logout(deps, state, clubSlug);
+  if (people.length === 0) return leave(deps, state, clubSlug);
   await deps.api.removePerson(clubSlug, session.secret, licencieId);
   return withPeople(state, clubSlug, people);
 }

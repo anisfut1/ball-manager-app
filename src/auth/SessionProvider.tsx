@@ -14,6 +14,7 @@ import * as service from "./auth-service";
 import { createPkce } from "./pkce";
 import { activeClub, activePerson, EMPTY_STATE, hasClubs, mergeRefreshed, withAccountTokens, withActiveClub, withActivePerson, withoutClub, type ClubSession, type SessionPerson, type SessionState } from "./session-model";
 import { clearAccountDeletedNotice, markAccountDeleted } from "./account-deleted-notice";
+import { createRevocationQueue, revocationFor } from "./revocations";
 import { createRefusedClubsRepository, NO_REFUSAL, refusalReducer, type RefusedClub } from "./refused-clubs";
 import { createSessionRepository } from "./session-repository";
 import type { SsoOutcome } from "./sso-outcome";
@@ -24,6 +25,26 @@ const repository = createSessionRepository(secureStorage);
 const refusedRepository = createRefusedClubsRepository(secureStorage);
 
 const refresher = createAccountRefresher((refreshToken) => accountApi.refresh(refreshToken));
+
+const revocations = createRevocationQueue({
+  storage: secureStorage,
+  signOut: (refreshToken) => accountApi.signOut(refreshToken),
+  closeLinkSession: (clubSlug, secret) => authApi.logout(clubSlug, secret),
+  latestRefreshToken: (refreshToken) => refresher.latest(refreshToken),
+  now: Date.now,
+  log: (message, context) => console.warn(message, context),
+});
+const replayRevocations = () => void revocations.flush().catch(() => undefined);
+
+/** Sessions relues, moins les clubs dont la déconnexion a été interrompue. */
+async function loadSessions(): Promise<SessionState | null> {
+  const loaded = await repository.tryLoad();
+  if (!loaded) return null;
+  const state = await revocations.withoutPending(loaded);
+  // Écriture refusée : le démarrage continue, le club reste simplement absent à l'écran.
+  if (state !== loaded) await repository.save(state).catch(() => undefined);
+  return state;
+}
 
 const deps: service.AuthDeps = {
   api: authApi,
@@ -127,7 +148,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const loaded = await repository.tryLoad();
+      const loaded = await loadSessions();
       if (!alive) return;
       if (!loaded) {
         // Démarre comme « non connecté », sans rien écrire ; la liste des refus n'est pas non plus écrite (non relue).
@@ -142,6 +163,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refusalLoaded.current = true;
       dispatchRefusal({ type: "LOADED", clubs: refused });
       dispatch({ type: "BOOTED", state: loaded });
+      replayRevocations();
       if (Object.keys(loaded.clubs).length > 0) await refresh();
     })();
     return () => {
@@ -157,7 +179,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (running || !alive) return;
       running = true;
       try {
-        const loaded = await repository.tryLoad();
+        const loaded = await loadSessions();
         if (!loaded || !alive) return;
         const refused = await refusedRepository.load();
         if (!alive) return;
@@ -181,6 +203,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearInterval(timer);
     };
   }, [storageBlocked, refresh]);
+
+  // Révocations en attente : rejouées à chaque retour au premier plan (et au lancement, ci-dessus).
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") replayRevocations();
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     if (refusalLoaded.current) void refusedRepository.save(refusal.clubs).catch(() => undefined);
@@ -249,6 +279,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [persist, queryClient],
   );
 
+  /** Déconnexion d'un club : immédiate sur le téléphone, la révocation part ensuite en fond. */
+  const leaveClub = useCallback(
+    async (clubSlug: string): Promise<SessionState> => {
+      const session = stateRef.current.clubs[clubSlug];
+      if (!session) return stateRef.current;
+      newEpoch(clubSlug);
+      const refreshToken = session.account?.refreshToken;
+      if (refreshToken) refresher.retire(refreshToken);
+      await revocations.add(revocationFor(session, Date.now()));
+      // Un rafraîchissement déjà parti peut encore donner un jeton plus récent : il est mémorisé.
+      if (refreshToken) void refresher.latest(refreshToken).then((latest) => (latest === refreshToken ? undefined : revocations.replaceSecret(refreshToken, latest)));
+      const next = withoutClub(stateRef.current, clubSlug);
+      await clearClubLocally(next, clubSlug);
+      void detachPush(session)
+        .catch(() => undefined)
+        .then(replayRevocations);
+      return next;
+    },
+    [clearClubLocally, newEpoch],
+  );
+
   const signIn = useCallback(
     async (next: SessionState, clubSlug: string) => {
       newEpoch(clubSlug);
@@ -295,14 +346,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return { kind: "signed-in", redirectPath: result.redirectPath };
       },
       async logout(clubSlug) {
-        // 1. jeton push détaché, 2. session révoquée, 3. trousseau, 4. cache, 5. destination en attente.
-        newEpoch(clubSlug);
-        const refreshToken = stateRef.current.clubs[clubSlug]?.account?.refreshToken;
-        if (refreshToken) refresher.retire(refreshToken);
-        await service.logout(deps, stateRef.current, clubSlug, detachPush);
-        if (refreshToken) await accountApi.signOut(await refresher.latest(refreshToken)).catch(() => undefined);
-        const next = withoutClub(stateRef.current, clubSlug);
-        await clearClubLocally(next, clubSlug);
+        const next = await leaveClub(clubSlug);
         dispatch({ type: "SIGNED_OUT", state: next });
       },
       deleteAccount() {
@@ -327,7 +371,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return run;
       },
       async removePerson(clubSlug, licencieId) {
-        const next = await service.removePerson(deps, stateRef.current, clubSlug, licencieId);
+        const next = await service.removePerson(deps, stateRef.current, clubSlug, licencieId, (_deps, _state, slug) => leaveClub(slug));
         await persist(next);
         await queryClient.invalidateQueries({ predicate: (q) => q.queryKey.includes(clubSlug) });
         dispatch({ type: next.clubs[clubSlug] ? "UPDATED" : "SIGNED_OUT", state: next });
@@ -346,7 +390,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         dispatch({ type: "UPDATED", state: next });
       },
     };
-  }, [machine, refusal.clubs, clearClubLocally, persist, queryClient, refresh, signIn, freshSecretFor, newEpoch]);
+  }, [machine, refusal.clubs, clearClubLocally, persist, queryClient, refresh, signIn, freshSecretFor, leaveClub]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
