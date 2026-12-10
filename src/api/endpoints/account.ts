@@ -42,8 +42,9 @@ export const accountApi = {
 
   registerPushToken: (clubSlug: string, accessToken: string, body: Dto<"AccountPushTokenDto">) =>
     call(clubSlug, () => api().PUT("/v1/public/clubs/{clubSlug}/account/push-token", { ...path(clubSlug), headers: bearer(accessToken), body })),
+  /** `call(null, …)` : le retrait part après la déconnexion, son 401 ne doit pas toucher une nouvelle session. */
   removePushToken: (clubSlug: string, accessToken: string, token: string, platform: Dto<"AccountPushTokenRefDto">["platform"]) =>
-    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/account/push-token/remove", { ...path(clubSlug), headers: bearer(accessToken), body: { token, platform } })),
+    call(null, () => api().POST("/v1/public/clubs/{clubSlug}/account/push-token/remove", { ...path(clubSlug), headers: bearer(accessToken), body: { token, platform } })),
   pushTest: (clubSlug: string, accessToken: string, token: string, platform: Dto<"AccountPushTokenRefDto">["platform"]) =>
     call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/account/push-test", { ...path(clubSlug), headers: bearer(accessToken), body: { token, platform } })),
 

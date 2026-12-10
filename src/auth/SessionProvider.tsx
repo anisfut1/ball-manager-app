@@ -8,7 +8,7 @@ import { accountApi, type AccountSessionDto } from "@/api/endpoints/account";
 import { setCredentialSource } from "@/api/credentials";
 import { env } from "@/config/env";
 import { clearPendingDestination } from "@/linking/pendingDestination";
-import { detachPush, forgetPushRegistration } from "@/push/registration";
+import { allowPush, blockPush, detachPush, forgetPushRegistration } from "@/push/registration";
 import { createAccountRefresher } from "./account-refresh";
 import * as service from "./auth-service";
 import { createPkce } from "./pkce";
@@ -284,6 +284,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async (clubSlug: string): Promise<SessionState> => {
       const session = stateRef.current.clubs[clubSlug];
       if (!session) return stateRef.current;
+      // 1. écouteur coupé, 2. révocation mémorisée, 3. effacement local, 4. appels serveur en fond.
+      blockPush(clubSlug);
       newEpoch(clubSlug);
       const refreshToken = session.account?.refreshToken;
       if (refreshToken) refresher.retire(refreshToken);
@@ -303,6 +305,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (next: SessionState, clubSlug: string) => {
       newEpoch(clubSlug);
+      allowPush(clubSlug);
       clearAccountDeletedNotice();
       dispatchRefusal({ type: "SIGNED_IN", clubSlug });
       await persist(next);
