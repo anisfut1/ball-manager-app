@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import * as WebBrowser from "expo-web-browser";
 import { useQuery } from "@tanstack/react-query";
 import { adminApi } from "@/api/endpoints/admin";
 import { humanMessage } from "@/api/errors";
@@ -23,7 +22,7 @@ function seasonMonths(year: number, month: number) {
 /**
  * Réservation salle (admins) : le planning du mois, jour par jour, avec
  * l'heure de chaque équipe — le même calcul que la page du site. L'export PDF
- * paysage se fait sur le site (bouton « PDF »).
+ * paysage s'ouvre dans Safari, sur la page du site, impression lancée.
  */
 export default function AdminVenueBookingScreen() {
   const club = useActiveClub();
@@ -119,10 +118,11 @@ export default function AdminVenueBookingScreen() {
           ) : null}
 
           <Button
-            label="Exporter en PDF (sur le site)"
+            label="Exporter en PDF"
             variant="secondary"
             icon={<Ionicons name="document-outline" size={18} color={colors.foreground} />}
-            onPress={() => void WebBrowser.openBrowserAsync(`${env.webUrl}/c/${slug}/matchs/reservation-salle?mois=${key}${scope === "all" ? "&lieu=tous" : ""}`)}
+            // Ouvert dans Safari (pas dans l'app, retour du club 2026-12-10) : `pdf=1` ouvre tout de suite l'impression / PDF.
+            onPress={() => void Linking.openURL(`${env.webUrl}/c/${slug}/matchs/reservation-salle?mois=${key}${scope === "all" ? "&lieu=tous" : ""}&pdf=1`)}
             fullWidth
           />
         </>

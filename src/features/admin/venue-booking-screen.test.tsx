@@ -1,11 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { Linking, StyleSheet } from "react-native";
 import AdminVenueBookingScreen from "@/app/(app)/c/[clubSlug]/admin/reservation-salle";
 
 jest.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: { teams: [], matches: [] }, isPending: false, isError: false, refetch: jest.fn() }),
 }));
-jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("@/auth/SessionProvider", () => ({ useActiveClub: () => ({ clubSlug: "club-demo", timezone: "Europe/Paris" }) }));
 jest.mock("@/features/admin/AdminScreen", () => ({ AdminScreen: ({ children }: { children: (session: unknown) => unknown }) => children({}) }));
 jest.mock("@/features/admin/venue-booking", () => ({
@@ -26,6 +25,13 @@ describe("Réservation salle : comportement", () => {
     expect(screen.getByText("U15F")).toBeTruthy();
     await fireEvent.press(screen.getByRole("tab", { name: "Tous les matchs" }));
     expect(screen.getByRole("tab", { name: "Tous les matchs", selected: true })).toBeTruthy();
+  });
+
+  it("PDF : ouvert dans Safari (pas un navigateur dans l'app), impression lancée", async () => {
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    await render(<AdminVenueBookingScreen />);
+    await fireEvent.press(screen.getByText("Exporter en PDF"));
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/c\/club-demo\/matchs\/reservation-salle\?mois=\d{4}-\d{2}&pdf=1$/));
   });
 });
 
