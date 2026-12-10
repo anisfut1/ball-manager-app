@@ -44,3 +44,6 @@ example
 
 # Google Play service account key (stored in EAS credentials)
 google-service-account*.json
+
+# Firebase Android config (EAS file variable GOOGLE_SERVICES_JSON)
+google-services.json
