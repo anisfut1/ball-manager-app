@@ -97,3 +97,26 @@ export function withAccountTokens(state: SessionState, clubSlug: string, tokens:
 export function withActiveClub(state: SessionState, clubSlug: string): SessionState {
   return state.clubs[clubSlug] ? { ...state, active: clubSlug } : state;
 }
+
+/**
+ * Résultat d'une revalidation lancée sur `before`, appliqué à l'état ACTUEL : un club quitté
+ * entre-temps ne revient pas, un club reconnecté (`unchanged` faux) n'est pas touché.
+ */
+export function mergeRefreshed(current: SessionState, before: SessionState, refreshed: SessionState, unchanged: (clubSlug: string) => boolean): SessionState {
+  let next = current;
+  for (const slug of Object.keys(before.clubs)) {
+    const session = next.clubs[slug];
+    if (!session || !unchanged(slug)) continue;
+    const fresh = refreshed.clubs[slug];
+    if (!fresh) {
+      next = withoutClub(next, slug);
+      continue;
+    }
+    // Un rafraîchissement plus récent a pu passer pendant la revalidation : ses jetons priment.
+    const newer = Boolean(session.account && fresh.account && session.account.expiresAt > fresh.account.expiresAt);
+    const tokens = newer ? { secret: session.secret, account: session.account } : { secret: fresh.secret, account: fresh.account };
+    next = { ...next, clubs: { ...next.clubs, [slug]: { ...session, ...tokens, clubName: fresh.clubName, accentColor: fresh.accentColor, timezone: fresh.timezone } } };
+    next = withPeople(next, slug, fresh.people);
+  }
+  return next;
+}

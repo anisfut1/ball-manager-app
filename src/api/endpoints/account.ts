@@ -1,4 +1,4 @@
-import { api, call } from "../client";
+import { api, call, signOutApi } from "../client";
 import { ApiError } from "../errors";
 import type { Dto } from "../types";
 import type { DeleteAccountResult } from "./auth";
@@ -23,6 +23,8 @@ export const accountApi = {
   verify: (email: string, code: string, password: string) => call(null, () => api().POST("/v1/account/sign-up/verify", { body: { email, code, password } })) as Promise<AccountSessionDto>,
   signIn: (email: string, password: string) => call(null, () => api().POST("/v1/account/sign-in", { body: { email, password } })) as Promise<AccountSessionDto>,
   refresh: (refreshToken: string) => call(null, () => api().POST("/v1/account/refresh", { body: { refreshToken } })) as Promise<AccountSessionDto>,
+  /** Ferme CETTE session seulement (aucun en-tête : le jeton de rafraîchissement suffit). */
+  signOut: (refreshToken: string) => call(null, () => signOutApi().POST("/v1/account/sign-out", { body: { refreshToken } })),
   passwordReset: (email: string, clubSlug?: string) => call(null, () => api().POST("/v1/account/password-reset", { body: { email, clubSlug } })),
 
   get: (clubSlug: string, accessToken: string) => call(null, () => api().GET("/v1/public/clubs/{clubSlug}/account", { ...path(clubSlug), headers: bearer(accessToken) })) as Promise<AccountDto>,
