@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Linking } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, Stack } from "expo-router";
 import * as Application from "expo-application";
@@ -10,6 +10,7 @@ import { useCurrentClubState } from "@/club/CurrentClubProvider";
 import { AppText, Avatar, Badge, Banner, Button, Card, ListRow, Screen, SectionHeader, type BannerTone } from "@/components/ui";
 import { colors } from "@/design";
 import { env } from "@/config/env";
+import { thisPhone } from "@/lib/device-wording";
 import { DeleteAccountSection } from "@/features/account/DeleteAccountSection";
 import { AccountSection } from "@/features/accounts/AccountSection";
 import { ClubHeader } from "@/features/home/ClubHeader";
@@ -60,7 +61,7 @@ export default function ProfileScreen() {
   }, [state.clubs]);
 
   const [test, setTest] = useState<{ busy: boolean; tone: BannerTone; message: string } | null>(null);
-  /** Test : une notification vers cet iPhone seulement ; dit aussi si le serveur est prêt. */
+  /** Test : une notification vers ce téléphone seulement ; dit aussi si le serveur est prêt. */
   const sendTest = useCallback(async () => {
     const session = state.clubs[club.clubSlug];
     if (!session) return;
@@ -72,11 +73,13 @@ export default function ProfileScreen() {
         await enablePush(Object.values(state.clubs));
         result = await sendPushTest(state.clubs[club.clubSlug] ?? session);
       }
+      const android = Platform.OS === "android";
+      const notConfigured = android ? "Le serveur n'est pas encore configuré pour les notifications Android" : "Le serveur n'a pas encore la clé de notifications Apple";
       const messages: Record<typeof result.status, { tone: BannerTone; message: string }> = {
-        sent: { tone: "success", message: "Notification envoyée : elle doit arriver sur cet iPhone dans quelques secondes." },
-        not_configured: { tone: "warning", message: "Le serveur n'a pas encore la clé de notifications Apple : rien ne peut partir pour l'instant." },
-        no_token: { tone: "warning", message: "Cet iPhone n'est pas encore enregistré pour les notifications. Réessaie dans un instant." },
-        failed: { tone: "danger", message: `Apple a refusé l'envoi${result.reason ? ` (${result.reason})` : ""}.` },
+        sent: { tone: "success", message: `Notification envoyée : elle doit arriver sur ${thisPhone()} dans quelques secondes.` },
+        not_configured: { tone: "warning", message: `${notConfigured} : rien ne peut partir pour l'instant.` },
+        no_token: { tone: "warning", message: `${android ? "Ce téléphone" : "Cet iPhone"} n'est pas encore enregistré pour les notifications. Réessaie dans un instant.` },
+        failed: { tone: "danger", message: `${android ? "Google" : "Apple"} a refusé l'envoi${result.reason ? ` (${result.reason})` : ""}.` },
       };
       setTest({ busy: false, ...messages[result.status] });
     } catch (error) {
@@ -180,8 +183,8 @@ export default function ProfileScreen() {
           </>
         ) : permission === "denied" ? (
           <>
-            <Banner tone="warning" message="Les notifications sont désactivées pour Ball Manager dans les réglages de l'iPhone." />
-            <Button label="Ouvrir les réglages" variant="secondary" onPress={() => void Linking.openSettings()} fullWidth />
+            <Banner tone="warning" message={`Les notifications sont désactivées pour Ball Manager dans les ${Platform.OS === "android" ? "paramètres du téléphone" : "réglages de l'iPhone"}.`} />
+            <Button label={Platform.OS === "android" ? "Ouvrir les paramètres" : "Ouvrir les réglages"} variant="secondary" onPress={() => void Linking.openSettings()} fullWidth />
           </>
         ) : permission === "unavailable" ? (
           <AppText variant="callout" tone="muted">

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Linking } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 import { useSession } from "@/auth/SessionProvider";
 import { AppText, Banner, Button, Card } from "@/components/ui";
 import { enablePush, pushPermission, type PushPermission } from "@/push/registration";
 
 /**
  * Carte de l'accueil pour ceux qui ne reçoivent PAS les notifications :
- * permission refusée (seuls les Réglages iOS peuvent la rétablir) ou jamais
+ * permission refusée (seuls les réglages du téléphone peuvent la rétablir) ou jamais
  * accordée. La fenêtre système s'ouvre déjà d'elle-même après connexion
  * (`syncPushOnSignIn`) ; cette carte rattrape ceux qui ont dit non. Elle
  * disparaît dès que la permission est accordée, y compris au retour des
@@ -44,16 +44,17 @@ export function PushInvite() {
 
   if (dismissed || (permission !== "denied" && permission !== "undetermined")) return null;
   const denied = permission === "denied";
+  const settings = Platform.OS === "android" ? "Paramètres" : "Réglages";
   return (
     <Card>
       <AppText variant="headline">Ne manque aucune convocation</AppText>
       <AppText variant="callout" tone="muted">
         {denied
-          ? "Les notifications sont coupées pour Ball Manager. Active-les dans les Réglages pour recevoir tes convocations, rappels et changements de match."
+          ? `Les notifications sont coupées pour Ball Manager. Active-les dans les ${settings} pour recevoir tes convocations, rappels et changements de match.`
           : "Active les notifications pour recevoir tes convocations, rappels et changements de match."}
       </AppText>
       {error ? <Banner tone="danger" message={error} /> : null}
-      <Button label={denied ? "Ouvrir les Réglages" : "Activer les notifications"} loading={busy} onPress={() => void activate()} fullWidth />
+      <Button label={denied ? `Ouvrir les ${settings}` : "Activer les notifications"} loading={busy} onPress={() => void activate()} fullWidth />
       <Button label="Plus tard" variant="ghost" onPress={() => setDismissed(true)} />
     </Card>
   );

@@ -38,12 +38,12 @@ export const accountApi = {
   acceptInvite: (clubSlug: string, accessToken: string, code: string) =>
     call(null, () => api().POST("/v1/public/clubs/{clubSlug}/account/invites/accept", { ...path(clubSlug), headers: bearer(accessToken), body: { code } })) as Promise<AccountDto>,
 
-  registerPushToken: (clubSlug: string, accessToken: string, body: { token: string; environment: "development" | "production"; appVersion?: string }) =>
+  registerPushToken: (clubSlug: string, accessToken: string, body: Dto<"AccountPushTokenDto">) =>
     call(clubSlug, () => api().PUT("/v1/public/clubs/{clubSlug}/account/push-token", { ...path(clubSlug), headers: bearer(accessToken), body })),
-  removePushToken: (clubSlug: string, accessToken: string, token: string) =>
-    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/account/push-token/remove", { ...path(clubSlug), headers: bearer(accessToken), body: { token } })),
-  pushTest: (clubSlug: string, accessToken: string, token: string) =>
-    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/account/push-test", { ...path(clubSlug), headers: bearer(accessToken), body: { token } })),
+  removePushToken: (clubSlug: string, accessToken: string, token: string, platform: Dto<"AccountPushTokenRefDto">["platform"]) =>
+    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/account/push-token/remove", { ...path(clubSlug), headers: bearer(accessToken), body: { token, platform } })),
+  pushTest: (clubSlug: string, accessToken: string, token: string, platform: Dto<"AccountPushTokenRefDto">["platform"]) =>
+    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/account/push-test", { ...path(clubSlug), headers: bearer(accessToken), body: { token, platform } })),
 
   /** Suppression du compte (guideline Apple 5.1.1(v)) : même contrat que la suppression par session d'appareil. */
   deleteAccount: async (clubSlug: string, accessToken: string): Promise<DeleteAccountResult> => {

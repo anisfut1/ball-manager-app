@@ -28,13 +28,26 @@ const ASSOCIATED_DOMAINS = (
   .map((d: string) => d.trim())
   .filter(Boolean);
 
+/**
+ * `google-services.json` (FCM) : fourni par la variable EAS de type fichier
+ * GOOGLE_SERVICES_JSON, jamais versionné. Exigé sur le serveur de build Android
+ * seulement : EAS CLI ne peut pas lire cette variable secrète en local.
+ */
+function googleServicesFile(): string | undefined {
+  const file = process.env.GOOGLE_SERVICES_JSON;
+  if (!file && process.env.EAS_BUILD === "true" && process.env.EAS_BUILD_PLATFORM === "android") {
+    throw new Error("Build Android : la variable EAS GOOGLE_SERVICES_JSON (fichier) est absente de l'environnement du profil.");
+  }
+  return file || undefined;
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "Ball Manager",
   slug: "ball-manager-app",
   // Projet EAS @rmessas-team/ball-manager-app (créé le 2026-10-13). Valeurs publiques, pas des secrets.
   owner: "rmessas-team",
-  version: "1.0.7",
+  version: "1.0.8",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "ballmanager",
@@ -76,6 +89,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: "fr.ballmanager.app",
+    ...(googleServicesFile() ? { googleServicesFile: googleServicesFile() } : {}),
     // Retour SSO `fr.ballmanager.app://auth/callback` (src/auth/callback.ts), en plus de `scheme`.
     // Ici et pas dans `scheme` : iOS déclare déjà ce schéma via le Bundle ID.
     scheme: "fr.ballmanager.app",
@@ -96,12 +110,19 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   plugins: [
+    "./plugins/withFirebaseAutoInitDisabled",
     "expo-router",
     // Pas de biométrie : aucune permission Face ID déclarée.
     ["expo-secure-store", { faceIDPermission: false }],
     [
       "expo-notifications",
-      { mode: VARIANT === "development" ? "development" : "production" },
+      {
+        mode: VARIANT === "development" ? "development" : "production",
+        // Android : icône blanche, teinte d'accent du thème (src/design/accent.ts) et canal par défaut.
+        icon: "./assets/images/notification-icon.png",
+        color: "#B8460F",
+        defaultChannel: "vie-du-club",
+      },
     ],
     [
       "expo-splash-screen",
