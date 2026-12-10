@@ -66,8 +66,11 @@ export default function AdminHomeScreen() {
             />
           </Card>
 
-          <AppText variant="meta" tone="muted">{`Connecté en administrateur${session.email ? ` : ${session.email}` : ""}.`}</AppText>
-          <Button label="Se déconnecter de l'administration" variant="secondary" onPress={signOut} fullWidth />
+          <AppText variant="meta" tone="muted">
+            {session.viaAccount ? `Administrateur avec ton compte${session.email ? ` ${session.email}` : ""}.` : `Connecté en administrateur${session.email ? ` : ${session.email}` : ""}.`}
+          </AppText>
+          {/* Accès par le compte de l'app : rien à déconnecter ici (la déconnexion du compte se fait dans le Profil). */}
+          {session.viaAccount ? null : <Button label="Se déconnecter de l'administration" variant="secondary" onPress={signOut} fullWidth />}
         </>
       )}
     </AdminScreen>

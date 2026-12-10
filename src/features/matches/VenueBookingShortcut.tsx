@@ -9,8 +9,8 @@ import { useRoles } from "@/features/roles/useRoles";
  * Bouton « Réservation salle » en tête de l'onglet Matchs, comme sur la page
  * Matchs du web (retour du club 2026-12-08 : « ya pas l'outil qui me génère
  * le tableau des matchs à envoyer à la mairie »). Admins du club et
- * coordinateurs ; l'écran lui-même demande le compte admin, et l'export PDF
- * se fait sur le site.
+ * coordinateurs. Un compte admin connecté dans l'app y accède directement
+ * (2026-12-10) ; sinon l'écran demande le compte admin. Export PDF sur le site.
  */
 export function VenueBookingShortcut() {
   const { session, switching } = useCurrentClubState();

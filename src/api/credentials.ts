@@ -26,6 +26,13 @@ export function credentialHeaders(clubSlug: string, actAs?: string | null): Reco
   return headers;
 }
 
+/** Jeton frais du COMPTE connecté pour ce club (null : pas de compte, ou session d'appareil `bmd_…`). */
+export async function freshAccountToken(clubSlug: string): Promise<string | null> {
+  const secret = source?.secretFor(clubSlug) ?? null;
+  if (!secret || /^bmd_/.test(secret) || !source?.freshSecretFor) return null;
+  return source.freshSecretFor(clubSlug).catch(() => null);
+}
+
 export function reportSessionInvalid(clubSlug: string): void {
   source?.onSessionInvalid(clubSlug);
 }
