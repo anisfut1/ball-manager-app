@@ -43,10 +43,10 @@ export const authApi = {
   removePerson: (clubSlug: string, secret: string, licencieId: string) =>
     call(clubSlug, () => api().DELETE("/v1/public/clubs/{clubSlug}/auth/session/people/{licencieId}", { params: { path: { clubSlug, licencieId } }, headers: bearer(secret) })),
 
-  registerPushToken: (clubSlug: string, secret: string, body: { token: string; environment: "development" | "production"; appVersion?: string }) =>
+  registerPushToken: (clubSlug: string, secret: string, body: Dto<"PutPushTokenDto">) =>
     call(clubSlug, () => api().PUT("/v1/public/clubs/{clubSlug}/auth/session/push-token", { params: { path: { clubSlug } }, headers: bearer(secret), body })),
 
-  /** Notification de test vers CET iPhone seulement (jamais l'équipe). */
+  /** Notification de test vers CE téléphone seulement (jamais l'équipe). */
   pushTest: (clubSlug: string, secret: string) =>
     call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/auth/session/push-test", { params: { path: { clubSlug } }, headers: bearer(secret) })),
 

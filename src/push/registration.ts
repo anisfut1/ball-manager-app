@@ -24,6 +24,7 @@ const ASKED_KEY = "bm.push.asked";
 const TOKEN_READ_KEY = "bm.push.token-read";
 
 const supported = () => Platform.OS === "ios" || Platform.OS === "android";
+const devicePlatform = (): "ios" | "android" => (Platform.OS === "android" ? "android" : "ios");
 const flagged = async (key: string) => (await secureStorage.get(key).catch(() => null)) === "1";
 
 /**
@@ -56,14 +57,15 @@ async function readDeviceToken(): Promise<string | null> {
 /** Jetons déjà envoyés (par club) : pas de boucle d'enregistrement. */
 const registered = new Map<string, string>();
 
-export function registrationKey(token: string, environment: ApnsEnvironment): string {
+export function registrationKey(token: string, environment: ApnsEnvironment | "android"): string {
   return `${environment}:${token}`;
 }
 
-async function sendToken(session: ClubSession, token: string, environment: ApnsEnvironment): Promise<void> {
-  const key = registrationKey(token, environment);
+/** `environment` : APNs seulement (absent sur Android). */
+async function sendToken(session: ClubSession, token: string, environment: ApnsEnvironment | undefined): Promise<void> {
+  const key = registrationKey(token, environment ?? "android");
   if (registered.get(session.clubSlug) === key) return;
-  const body = { token, environment, appVersion: Application.nativeApplicationVersion ?? undefined };
+  const body = { token, platform: devicePlatform(), ...(environment ? { environment } : {}), appVersion: Application.nativeApplicationVersion ?? undefined };
   // Compte : jeton rattaché au compte (les autres comptes de la famille ont le leur) ; sinon à la session d'appareil.
   if (session.account) await accountApi.registerPushToken(session.clubSlug, session.secret, body);
   else await authApi.registerPushToken(session.clubSlug, session.secret, body);
@@ -71,8 +73,9 @@ async function sendToken(session: ClubSession, token: string, environment: ApnsE
 }
 
 export async function registerToken(sessions: ClubSession[], token: string): Promise<void> {
-  const environment = await currentApnsEnvironment();
-  if (!environment) return;
+  const environment = Platform.OS === "android" ? undefined : await currentApnsEnvironment();
+  // iOS sans environnement APNs (simulateur) : rien à enregistrer.
+  if (environment === null) return;
   await Promise.all(sessions.map((s) => sendToken(s, token, environment).catch(() => undefined)));
 }
 
@@ -136,24 +139,24 @@ export async function detachPush(session: ClubSession): Promise<void> {
     // Android : sans lecture antérieure, aucun jeton n'est connu du serveur, et en demander un enverrait un identifiant à Google sans autorisation.
     const mayRead = Platform.OS !== "android" || (await flagged(TOKEN_READ_KEY));
     const current = token ?? (mayRead ? await readDeviceToken().catch(() => null) : null);
-    if (current) await accountApi.removePushToken(session.clubSlug, session.secret, current).catch(() => undefined);
+    if (current) await accountApi.removePushToken(session.clubSlug, session.secret, current, devicePlatform()).catch(() => undefined);
     return;
   }
   await authApi.removePushToken(session.clubSlug, session.secret).catch(() => undefined);
 }
 
-/** Jeton APNs déjà envoyé pour ce club (null si aucun). */
+/** Jeton push déjà envoyé pour ce club (null si aucun). */
 export function registeredToken(clubSlug: string): string | null {
   const key = registered.get(clubSlug);
   return key ? key.slice(key.indexOf(":") + 1) : null;
 }
 
-/** Notification de test vers CET iPhone (compte : le jeton de l'appareil est nécessaire). */
+/** Notification de test vers CE téléphone (compte : le jeton de l'appareil est nécessaire). */
 export async function sendPushTest(session: ClubSession) {
   if (!session.account) return authApi.pushTest(session.clubSlug, session.secret);
   const token = registeredToken(session.clubSlug) ?? (await readDeviceToken().catch(() => null));
   if (!token) return { status: "no_token" as const, reason: null };
-  return accountApi.pushTest(session.clubSlug, session.secret, token);
+  return accountApi.pushTest(session.clubSlug, session.secret, token, devicePlatform());
 }
 
 /** Réservé aux tests. */
