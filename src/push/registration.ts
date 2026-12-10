@@ -3,23 +3,54 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { authApi } from "@/api/endpoints/auth";
 import { accountApi } from "@/api/endpoints/account";
+import { secureStorage } from "@/auth/secure-storage";
 import type { ClubSession } from "@/auth/session-model";
 import { currentApnsEnvironment, type ApnsEnvironment } from "./apns-environment";
 
 /**
- * Notifications APNs DIRECTES (ball-manager-back, docs/PUSH.md) : jeton
+ * Notifications APNs et FCM DIRECTES (ball-manager-back, docs/PUSH.md) : jeton
  * natif (`getDevicePushTokenAsync`, PAS le jeton Expo), rattaché à la
  * session d'appareil de CHAQUE club. Aucune infrastructure tierce.
  * La permission n'est jamais demandée au lancement à froid : la fenêtre
- * système iOS s'ouvre d'elle-même juste APRÈS connexion (`syncPushOnSignIn`),
+ * système s'ouvre d'elle-même juste APRÈS connexion (`syncPushOnSignIn`),
  * une seule fois ; ensuite tout se règle dans le profil.
  */
 export type PushPermission = "granted" | "denied" | "undetermined" | "unavailable";
 
+const ANDROID_CHANNEL = "vie-du-club";
+/** Android : la demande d'autorisation a déjà été faite. */
+const ASKED_KEY = "bm.push.asked";
+/** Android : le jeton a déjà été demandé à Firebase (donc après autorisation). */
+const TOKEN_READ_KEY = "bm.push.token-read";
+
+const supported = () => Platform.OS === "ios" || Platform.OS === "android";
+const flagged = async (key: string) => (await secureStorage.get(key).catch(() => null)) === "1";
+
+/**
+ * Android : sans canal, la fenêtre d'autorisation ne s'ouvre pas (Android 13) et
+ * aucun jeton n'est délivré. Création sans effet s'il existe déjà.
+ */
+async function ensureAndroidChannel(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, { name: "Vie du club", importance: Notifications.AndroidImportance.HIGH });
+}
+
 export async function pushPermission(): Promise<PushPermission> {
-  if (Platform.OS !== "ios") return "unavailable";
+  if (!supported()) return "unavailable";
   const status = await Notifications.getPermissionsAsync();
-  return status.granted ? "granted" : status.canAskAgain ? "undetermined" : "denied";
+  if (status.granted) return "granted";
+  if (!status.canAskAgain) return "denied";
+  // Android 13 permet de redemander après un refus : l'app ne le fait pas.
+  if (Platform.OS === "android" && (await flagged(ASKED_KEY))) return "denied";
+  return "undetermined";
+}
+
+/** Seul accès au jeton natif ; il n'est jamais transformé. */
+async function readDeviceToken(): Promise<string | null> {
+  await ensureAndroidChannel();
+  const token = await Notifications.getDevicePushTokenAsync();
+  if (Platform.OS === "android") await secureStorage.set(TOKEN_READ_KEY, "1");
+  return typeof token.data === "string" ? token.data : null;
 }
 
 /** Jetons déjà envoyés (par club) : pas de boucle d'enregistrement. */
@@ -47,31 +78,36 @@ export async function registerToken(sessions: ClubSession[], token: string): Pro
 
 /** Geste de l'utilisateur : demande la permission, puis enregistre le jeton pour chaque club. */
 export async function enablePush(sessions: ClubSession[]): Promise<PushPermission> {
-  if (Platform.OS !== "ios") return "unavailable";
+  if (!supported()) return "unavailable";
+  await ensureAndroidChannel();
   let permission = await pushPermission();
   if (permission === "undetermined") {
+    if (Platform.OS === "android") await secureStorage.set(ASKED_KEY, "1");
     const result = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true } });
     permission = result.granted ? "granted" : "denied";
   }
   if (permission !== "granted") return permission;
-  const token = await Notifications.getDevicePushTokenAsync();
-  if (typeof token.data === "string") await registerToken(sessions, token.data);
+  const token = await readDeviceToken();
+  if (token) await registerToken(sessions, token);
   return "granted";
 }
 
 /** Au démarrage : permission déjà accordée → le jeton peut avoir changé (réinstallation, restauration). */
 export async function refreshPushRegistration(sessions: ClubSession[]): Promise<void> {
   if (sessions.length === 0 || (await pushPermission()) !== "granted") return;
-  const token = await Notifications.getDevicePushTokenAsync().catch(() => null);
-  if (token && typeof token.data === "string") await registerToken(sessions, token.data);
+  const token = await readDeviceToken().catch(() => null);
+  if (token) await registerToken(sessions, token);
 }
 
-/** Une seule demande automatique par lancement (iOS ne la réaffiche de toute façon jamais après une réponse). */
+/**
+ * Une seule demande automatique par lancement. D'un lancement à l'autre, iOS ne
+ * la réaffiche jamais après une réponse ; sur Android, `ASKED_KEY` l'empêche.
+ */
 let autoPromptStarted = false;
 
 /**
  * Dès qu'une session existe : permission jamais demandée → fenêtre système
- * iOS tout de suite ; déjà accordée → jeton remis à jour ; refusée → rien.
+ * tout de suite ; déjà accordée → jeton remis à jour ; refusée → rien.
  */
 export async function syncPushOnSignIn(sessions: ClubSession[]): Promise<void> {
   if (sessions.length === 0) return;
@@ -97,8 +133,10 @@ export async function detachPush(session: ClubSession): Promise<void> {
   const token = registeredToken(session.clubSlug);
   forgetPushRegistration(session.clubSlug);
   if (session.account) {
-    const current = token ?? (await Notifications.getDevicePushTokenAsync().catch(() => null))?.data;
-    if (typeof current === "string") await accountApi.removePushToken(session.clubSlug, session.secret, current).catch(() => undefined);
+    // Android : sans lecture antérieure, aucun jeton n'est connu du serveur, et en demander un enverrait un identifiant à Google sans autorisation.
+    const mayRead = Platform.OS !== "android" || (await flagged(TOKEN_READ_KEY));
+    const current = token ?? (mayRead ? await readDeviceToken().catch(() => null) : null);
+    if (current) await accountApi.removePushToken(session.clubSlug, session.secret, current).catch(() => undefined);
     return;
   }
   await authApi.removePushToken(session.clubSlug, session.secret).catch(() => undefined);
@@ -113,8 +151,8 @@ export function registeredToken(clubSlug: string): string | null {
 /** Notification de test vers CET iPhone (compte : le jeton de l'appareil est nécessaire). */
 export async function sendPushTest(session: ClubSession) {
   if (!session.account) return authApi.pushTest(session.clubSlug, session.secret);
-  const token = registeredToken(session.clubSlug) ?? (await Notifications.getDevicePushTokenAsync().catch(() => null))?.data;
-  if (typeof token !== "string") return { status: "no_token" as const, reason: null };
+  const token = registeredToken(session.clubSlug) ?? (await readDeviceToken().catch(() => null));
+  if (!token) return { status: "no_token" as const, reason: null };
   return accountApi.pushTest(session.clubSlug, session.secret, token);
 }
 

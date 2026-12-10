@@ -116,7 +116,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["expo-secure-store", { faceIDPermission: false }],
     [
       "expo-notifications",
-      { mode: VARIANT === "development" ? "development" : "production" },
+      {
+        mode: VARIANT === "development" ? "development" : "production",
+        // Android : icône blanche, teinte d'accent du thème (src/design/accent.ts) et canal par défaut.
+        icon: "./assets/images/notification-icon.png",
+        color: "#B8460F",
+        defaultChannel: "vie-du-club",
+      },
     ],
     [
       "expo-splash-screen",
