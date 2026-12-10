@@ -25,6 +25,9 @@ const FBI_WRITE_TIMEOUT_MS = 150_000;
  */
 const ADMIN_LONG_TIMEOUT_MS = 280_000;
 
+/** Fermeture d'une session de compte : délai imposé par le contrat de POST /v1/account/sign-out. */
+const SIGN_OUT_TIMEOUT_MS = 45_000;
+
 function timeoutFetch(timeoutMs: number) {
   return (input: Request): Promise<Response> => {
     const controller = new AbortController();
@@ -45,6 +48,7 @@ function makeClient(timeoutMs: number): Client {
 let client: Client | null = null;
 let fbiWriteClient: Client | null = null;
 let adminLongClient: Client | null = null;
+let signOutClient: Client | null = null;
 let testClient: Client | null = null;
 
 export function api() {
@@ -65,6 +69,13 @@ export function adminLongApi() {
   if (testClient) return testClient;
   if (!adminLongClient) adminLongClient = makeClient(ADMIN_LONG_TIMEOUT_MS);
   return adminLongClient;
+}
+
+/** Même API, délai de 45 s : fermeture de session. */
+export function signOutApi() {
+  if (testClient) return testClient;
+  if (!signOutClient) signOutClient = makeClient(SIGN_OUT_TIMEOUT_MS);
+  return signOutClient;
 }
 
 /** Réservé aux tests : client avec un `fetch` simulé. */

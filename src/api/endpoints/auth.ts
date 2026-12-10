@@ -50,8 +50,9 @@ export const authApi = {
   pushTest: (clubSlug: string, secret: string) =>
     call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/auth/session/push-test", { params: { path: { clubSlug } }, headers: bearer(secret) })),
 
+  /** `call(null, …)` : le retrait part après la déconnexion, son 401 ne doit pas toucher une nouvelle session. */
   removePushToken: (clubSlug: string, secret: string) =>
-    call(clubSlug, () => api().DELETE("/v1/public/clubs/{clubSlug}/auth/session/push-token", { params: { path: { clubSlug } }, headers: bearer(secret) })),
+    call(null, () => api().DELETE("/v1/public/clubs/{clubSlug}/auth/session/push-token", { params: { path: { clubSlug } }, headers: bearer(secret) })),
 
   /**
    * Supprime l'accès de TOUTES les personnes de la session de ce club (204), la session

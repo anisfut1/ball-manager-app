@@ -33,7 +33,7 @@ PKCE : S256 seul, `state` vérifié, code à usage unique, expiration côté ser
 
 ## Déconnexion
 
-Dans l'ordre : jeton push détaché → session révoquée → Keychain nettoyé → cache React Query vidé (club concerné, tout si dernier club) → destination en attente effacée → retour à la connexion.
+Immédiate sur le téléphone : Keychain nettoyé → cache React Query vidé (club concerné, tout si dernier club) → destination en attente effacée → retour à la connexion. Le jeton push est ensuite détaché et la session fermée en fond, avec rejeu hors ligne (`docs/PUSH.md`, section Déconnexion). Retirer la dernière personne d'un club suit le même chemin.
 
 ## Connexion par lien pendant la feuille d'authentification
 

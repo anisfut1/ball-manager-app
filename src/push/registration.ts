@@ -61,15 +61,34 @@ export function registrationKey(token: string, environment: ApnsEnvironment | "a
   return `${environment}:${token}`;
 }
 
+/** Clubs quittés : plus aucun envoi jusqu'à la prochaine connexion. */
+const blocked = new Set<string>();
+/** Change à chaque oubli ou reconnexion d'un club : un appel commencé avant est périmé. */
+const generations = new Map<string, number>();
+const generationOf = (clubSlug: string) => generations.get(clubSlug) ?? 0;
+const nextGeneration = (clubSlug: string) => void generations.set(clubSlug, generationOf(clubSlug) + 1);
+
+/** Début d'une déconnexion : l'écouteur de jeton ne doit plus rien enregistrer pour ce club. */
+export function blockPush(clubSlug: string): void {
+  blocked.add(clubSlug);
+}
+
+/** Nouvelle connexion à ce club. */
+export function allowPush(clubSlug: string): void {
+  blocked.delete(clubSlug);
+  nextGeneration(clubSlug);
+}
+
 /** `environment` : APNs seulement (absent sur Android). */
 async function sendToken(session: ClubSession, token: string, environment: ApnsEnvironment | undefined): Promise<void> {
   const key = registrationKey(token, environment ?? "android");
-  if (registered.get(session.clubSlug) === key) return;
+  if (blocked.has(session.clubSlug) || registered.get(session.clubSlug) === key) return;
+  const generation = generationOf(session.clubSlug);
   const body = { token, platform: devicePlatform(), ...(environment ? { environment } : {}), appVersion: Application.nativeApplicationVersion ?? undefined };
   // Compte : jeton rattaché au compte (les autres comptes de la famille ont le leur) ; sinon à la session d'appareil.
   if (session.account) await accountApi.registerPushToken(session.clubSlug, session.secret, body);
   else await authApi.registerPushToken(session.clubSlug, session.secret, body);
-  registered.set(session.clubSlug, key);
+  if (generationOf(session.clubSlug) === generation) registered.set(session.clubSlug, key);
 }
 
 export async function registerToken(sessions: ClubSession[], token: string): Promise<void> {
@@ -129,20 +148,24 @@ export function resetAutoPromptForTests(): void {
 /** État local seulement (aucun appel réseau) : le jeton de ce club n'est plus considéré comme enregistré. */
 export function forgetPushRegistration(clubSlug: string): void {
   registered.delete(clubSlug);
+  nextGeneration(clubSlug);
 }
 
 /** Plus de notifications de ce club sur cet appareil (déconnexion, ou choix dans le profil). */
 export async function detachPush(session: ClubSession): Promise<void> {
   const token = registeredToken(session.clubSlug);
   forgetPushRegistration(session.clubSlug);
+  const generation = generationOf(session.clubSlug);
+  // Reconnecté entre-temps : retirer le jeton couperait la nouvelle session.
+  const outdated = () => generationOf(session.clubSlug) !== generation;
   if (session.account) {
     // Android : sans lecture antérieure, aucun jeton n'est connu du serveur, et en demander un enverrait un identifiant à Google sans autorisation.
     const mayRead = Platform.OS !== "android" || (await flagged(TOKEN_READ_KEY));
     const current = token ?? (mayRead ? await readDeviceToken().catch(() => null) : null);
-    if (current) await accountApi.removePushToken(session.clubSlug, session.secret, current, devicePlatform()).catch(() => undefined);
+    if (current && !outdated()) await accountApi.removePushToken(session.clubSlug, session.secret, current, devicePlatform()).catch(() => undefined);
     return;
   }
-  await authApi.removePushToken(session.clubSlug, session.secret).catch(() => undefined);
+  if (!outdated()) await authApi.removePushToken(session.clubSlug, session.secret).catch(() => undefined);
 }
 
 /** Jeton push déjà envoyé pour ce club (null si aucun). */
@@ -162,4 +185,6 @@ export async function sendPushTest(session: ClubSession) {
 /** Réservé aux tests. */
 export function resetRegistrationCacheForTests(): void {
   registered.clear();
+  blocked.clear();
+  generations.clear();
 }

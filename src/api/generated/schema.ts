@@ -13548,6 +13548,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/account/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ferme la session de ce jeton de rafraîchissement, et elle seule. 204 : la session est fermée ou n'existait plus. 400 INVALID_REFRESH_TOKEN : chaîne qui n'est pas un jeton. 503 : réessayer avec le même jeton. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SignOutAccountDto"];
+                };
+            };
+            responses: {
+                /** @description Session fermée */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Requête invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflit métier */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Trop de demandes */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Fermeture non confirmée (SIGN_OUT_UNAVAILABLE) : garder le jeton et réessayer */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/clubs/{clubSlug}/account": {
         parameters: {
             query?: never;
@@ -17544,6 +17618,9 @@ export interface components {
             password: string;
         };
         RefreshAccountDto: {
+            refreshToken: string;
+        };
+        SignOutAccountDto: {
             refreshToken: string;
         };
         AccountDto: {
