@@ -1,15 +1,16 @@
 import { adminLongApi, api, call } from "../client";
-import { credentialHeaders } from "../credentials";
+import { credentialHeaders, freshAccountToken } from "../credentials";
 import { ApiError } from "../errors";
 import type { Dto } from "../types";
 import { secureStorage } from "@/auth/secure-storage";
-import { clearAdminSession, validAdminSession, writeAdminSession, type AdminSession } from "@/features/admin/admin-session";
+import { accountAdminSession, clearAdminSession, forgetAccountAdmin, validAdminSession, writeAdminSession, type AdminSession } from "@/features/admin/admin-session";
 
 /**
  * Administration du club (2026-10-22) : mêmes routes `/v1/clubs/{clubId}/…`
- * que le site, avec la session du COMPTE admin (Bearer). La connexion passe
- * par `…/auth/admin-session` avec la session d'appareil du club : le
- * serveur vérifie le mot de passe et le rôle `club_admin`.
+ * que le site, avec le jeton d'un COMPTE admin (Bearer) : celui du compte
+ * connecté dans l'app s'il est `club_admin` de ce club (accès direct, sans
+ * formulaire), sinon une session admin obtenue par `…/auth/admin-session`
+ * (le serveur vérifie le mot de passe et le rôle `club_admin`).
  */
 export type ClubVenueAdminDto = Dto<"ClubVenueAdminDto">;
 export type VenueClosureDto = Dto<"VenueClosureDto">;
@@ -51,6 +52,7 @@ const authPath = (clubSlug: string) => ({ params: { path: { clubSlug } }, header
 export const adminAuthApi = {
   login: (clubSlug: string, email: string, password: string) =>
     call(null, () => api().POST("/v1/public/clubs/{clubSlug}/auth/admin-session", { ...authPath(clubSlug), body: { email, password } })) as Promise<AdminSession>,
+  accountAdmin: (clubSlug: string) => call(null, () => api().GET("/v1/public/clubs/{clubSlug}/auth/admin-session/account", authPath(clubSlug))),
   refresh: (clubSlug: string, refreshToken: string) =>
     call(null, () => api().POST("/v1/public/clubs/{clubSlug}/auth/admin-session/refresh", { ...authPath(clubSlug), body: { refreshToken } })) as Promise<AdminSession>,
 };
@@ -64,12 +66,19 @@ export async function adminSignIn(clubSlug: string, email: string, password: str
 
 export async function adminSignOut(clubSlug: string): Promise<void> {
   await clearAdminSession(secureStorage, clubSlug);
+  forgetAccountAdmin(clubSlug);
   changed(clubSlug);
 }
 
-/** Session admin utilisable maintenant (rafraîchie si besoin), ou null. */
-export function currentAdminSession(clubSlug: string): Promise<AdminSession | null> {
-  return validAdminSession(secureStorage, clubSlug, (refreshToken) => adminAuthApi.refresh(clubSlug, refreshToken));
+/**
+ * Session admin utilisable maintenant, ou null (formulaire de connexion) :
+ * la session admin enregistrée (rafraîchie si besoin), sinon le compte
+ * connecté de l'app s'il est administrateur de ce club.
+ */
+export async function currentAdminSession(clubSlug: string): Promise<AdminSession | null> {
+  const stored = await validAdminSession(secureStorage, clubSlug, (refreshToken) => adminAuthApi.refresh(clubSlug, refreshToken));
+  if (stored) return stored;
+  return accountAdminSession(clubSlug, { accountToken: () => freshAccountToken(clubSlug), lookup: () => adminAuthApi.accountAdmin(clubSlug) });
 }
 
 interface FetchResult<T> {
@@ -89,7 +98,9 @@ async function adminCall<T>(clubSlug: string, run: (clubId: string, headers: Rec
     return await call(null, () => run(session.clubId, { Authorization: `Bearer ${session.accessToken}` }));
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      await adminSignOut(clubSlug);
+      if (session.viaAccount) forgetAccountAdmin(clubSlug);
+      else await clearAdminSession(secureStorage, clubSlug);
+      changed(clubSlug);
       throw new AdminSessionRequiredError();
     }
     throw error;
