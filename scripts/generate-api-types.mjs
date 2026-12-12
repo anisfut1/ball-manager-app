@@ -5,8 +5,8 @@
  *
  * Source (dans l'ordre) :
  *   1. BM_OPENAPI_SOURCE : URL (`https://…/openapi.json`) ou chemin d'un fichier JSON ;
- *   2. l'API de production : https://club-manager-api-two.vercel.app/openapi.json
- *      (domaine Vercel historique du projet ball-manager-back).
+ *   2. l'API de production : https://api.ball-manager.fr/openapi.json
+ *      (projet Vercel historique club-manager-api, domaine api.ball-manager.fr).
  *
  * openapi-typescript 7 exige TypeScript 5 alors que l'app (SDK Expo 57) est en
  * TypeScript 6 : le générateur tourne donc via `npx`, dans un environnement
@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 const OUTPUT = "src/api/generated/schema.ts";
-const source = process.env.BM_OPENAPI_SOURCE || "https://club-manager-api-two.vercel.app/openapi.json";
+const source = process.env.BM_OPENAPI_SOURCE || "https://api.ball-manager.fr/openapi.json";
 
 console.log(`[api:generate] contrat OpenAPI : ${source}`);
 mkdirSync(dirname(OUTPUT), { recursive: true });
