@@ -35,8 +35,14 @@ const ASSOCIATED_DOMAINS = (
  */
 function googleServicesFile(): string | undefined {
   const file = process.env.GOOGLE_SERVICES_JSON;
-  if (!file && process.env.EAS_BUILD === "true" && process.env.EAS_BUILD_PLATFORM === "android") {
-    throw new Error("Build Android : la variable EAS GOOGLE_SERVICES_JSON (fichier) est absente de l'environnement du profil.");
+  if (
+    !file &&
+    process.env.EAS_BUILD === "true" &&
+    process.env.EAS_BUILD_PLATFORM === "android"
+  ) {
+    throw new Error(
+      "Build Android : la variable EAS GOOGLE_SERVICES_JSON (fichier) est absente de l'environnement du profil.",
+    );
   }
   return file || undefined;
 }
@@ -47,7 +53,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: "ball-manager-app",
   // Projet EAS @rmessas-team/ball-manager-app (créé le 2026-10-13). Valeurs publiques, pas des secrets.
   owner: "rmessas-team",
-  version: "1.0.8",
+  version: "1.0.9",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "ballmanager",
@@ -89,7 +95,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: "fr.ballmanager.app",
-    ...(googleServicesFile() ? { googleServicesFile: googleServicesFile() } : {}),
+    ...(googleServicesFile()
+      ? { googleServicesFile: googleServicesFile() }
+      : {}),
     // Retour SSO `fr.ballmanager.app://auth/callback` (src/auth/callback.ts), en plus de `scheme`.
     // Ici et pas dans `scheme` : iOS déclare déjà ce schéma via le Bundle ID.
     scheme: "fr.ballmanager.app",
