@@ -5,9 +5,12 @@ import { Ionicons } from "@expo/vector-icons";
 import type { TeamOverviewDto } from "@/api/endpoints/teamLife";
 import { humanMessage } from "@/api/errors";
 import { useActiveClub } from "@/auth/SessionProvider";
+import { env } from "@/config/env";
 import { AppText, Avatar, Badge, Card, CardSkeletons, EmptyState, ErrorState, SegmentedControl } from "@/components/ui";
 import { colors, radius, spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
+import { AddToCalendarButton } from "@/features/calendar/AddToCalendarButton";
+import { buildTeamCalendarLinks } from "@/features/calendar/build-team-calendar-links";
 import { GymAddressLink } from "@/features/directions/GymAddressLink";
 import { resolveVenueLinkLabel } from "@/features/directions/resolve-venue-link-label";
 import { WeekPlanning } from "@/features/planning/WeekPlanning";
@@ -30,6 +33,7 @@ export function TeamPage({ teamId, initialTab = "apercu" }: { teamId: string; in
   const [tab, setTab] = useState<TeamTab>(initialTab);
   const overview = useTeamOverview(teamId);
   const { loading: rolesLoading } = useRoles();
+  const club = useActiveClub();
 
   if (overview.isPending && (overview.fetchStatus !== "idle" || rolesLoading)) return <CardSkeletons count={3} />;
   if (overview.error) return <ErrorState title="Équipe indisponible" message={humanMessage(overview.error)} onRetry={() => void overview.refetch()} />;
@@ -50,6 +54,12 @@ export function TeamPage({ teamId, initialTab = "apercu" }: { teamId: string; in
         <AppText variant="meta" tone="muted">
           {`${players.length} joueur${players.length > 1 ? "s" : ""}${coaches.length ? ` · ${coaches.length} coach${coaches.length > 1 ? "s" : ""}` : ""}`}
         </AppText>
+        {env.apiUrl ? (
+          <AddToCalendarButton
+            teamName={team.team.name}
+            links={buildTeamCalendarLinks({ apiBaseUrl: env.apiUrl, clubSlug: club.clubSlug, teamId, calendarName: `${club.clubName} — ${team.team.name}` })}
+          />
+        ) : null}
       </View>
       <SegmentedControl
         value={tab}
