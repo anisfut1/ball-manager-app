@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import type { TeamPollRecipient, TeamPollRecipientStatus } from "@/api/endpoints/teamPolls";
 import { ApiError, humanMessage } from "@/api/errors";
@@ -40,23 +40,43 @@ export function TeamPollResults({ teamId, pollId }: { teamId: string; pollId: st
   const summary = list.data?.polls.find((p) => p.id === pollId);
   const { totals } = data;
 
-  const confirmClose = () => {
-    setMenu(false);
+  // La feuille reste ouverte pendant l'alerte (une alerte présentée au moment où la feuille se ferme peut être perdue sur iOS) ;
+  // elle ne se ferme qu'au geste de confirmation.
+  const confirmClose = () =>
     Alert.alert("Clore ce sondage ?", "Plus personne ne pourra répondre.", [
       { text: "Annuler", style: "cancel" },
-      { text: "Clore", onPress: () => close.close() },
+      {
+        text: "Clore",
+        onPress: () => {
+          setMenu(false);
+          close.close();
+        },
+      },
     ]);
-  };
-  const confirmDelete = () => {
-    setMenu(false);
+  const confirmDelete = () =>
     Alert.alert("Supprimer ce sondage ?", `Ses ${totals.answered} réponses et son historique de relances seront effacés. Cette action est irréversible.`, [
       { text: "Annuler", style: "cancel" },
-      { text: "Supprimer", style: "destructive", onPress: () => remove.remove() },
+      {
+        text: "Supprimer",
+        style: "destructive",
+        onPress: () => {
+          setMenu(false);
+          remove.remove();
+        },
+      },
     ]);
-  };
 
   return (
     <View style={styles.page}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable accessibilityRole="button" accessibilityLabel="Actions du sondage" onPress={() => setMenu(true)} hitSlop={spacing.sm} style={styles.menu}>
+              <Ionicons name="ellipsis-horizontal" size={22} color={colors.foreground} />
+            </Pressable>
+          ),
+        }}
+      />
       {params.sent === "1" ? <Banner tone="success" message={`Envoyé à ${Number(params.targeted ?? totals.targeted)} personnes (${Number(params.reachable ?? totals.reachable)} joignables)`} /> : null}
       <View style={styles.head}>
         <View style={styles.flex}>
@@ -68,9 +88,6 @@ export function TeamPollResults({ teamId, pollId }: { teamId: string; pollId: st
             </AppText>
           </View>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Actions du sondage" onPress={() => setMenu(true)} hitSlop={spacing.sm} style={styles.menu}>
-          <Ionicons name="ellipsis-horizontal" size={22} color={colors.foreground} />
-        </Pressable>
       </View>
       {close.error ? <Banner tone="danger" message={close.error} /> : null}
       {remove.error ? <Banner tone="danger" message={remove.error} /> : null}
@@ -134,9 +151,7 @@ function Recipients({ pollId }: { pollId: string }) {
       ) : null}
       {query.recipients.length > 0 ? (
         <Card padded={false} style={styles.people}>
-          {query.recipients.map((r) => (
-            <ListRow key={r.licencieId} title={`${r.firstName} ${r.lastName}`} subtitle={tab === "answered" ? answerLine(r, timezone) : null} />
-          ))}
+          {query.recipients.map((r) => (tab === "answered" ? <AnswerRow key={r.licencieId} recipient={r} tz={timezone} /> : <ListRow key={r.licencieId} title={`${r.firstName} ${r.lastName}`} />))}
         </Card>
       ) : null}
       {query.hasNextPage ? <Button label="Voir plus" variant="secondary" loading={query.isFetchingNextPage} onPress={() => void query.fetchNextPage()} /> : null}
@@ -144,11 +159,20 @@ function Recipients({ pollId }: { pollId: string }) {
   );
 }
 
-/** « Samedi · Dimanche — hier · 18:30 » ou le texte libre (visible du coach, c'est voulu). */
-function answerLine(r: TeamPollRecipient, tz: string): string | null {
-  if (!r.response) return null;
-  const what = r.response.text ?? r.response.optionLabels.join(" · ");
-  return r.answeredAt ? `${what} — ${relativeDayTime(r.answeredAt, tz).toLowerCase()}` : what;
+/** Réponse complète (jusqu'à 1000 caractères en texte libre, visible du coach, c'est voulu) : jamais tronquée, date sur sa ligne. */
+function AnswerRow({ recipient: r, tz }: { recipient: TeamPollRecipient; tz: string }) {
+  const what = r.response ? (r.response.text ?? r.response.optionLabels.join(" · ")) : null;
+  return (
+    <View style={styles.answer}>
+      <AppText variant="bodyStrong">{`${r.firstName} ${r.lastName}`}</AppText>
+      {what ? <AppText variant="body">{what}</AppText> : null}
+      {r.answeredAt ? (
+        <AppText variant="meta" tone="muted">
+          {relativeDayTime(r.answeredAt, tz).toLowerCase()}
+        </AppText>
+      ) : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -156,6 +180,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
   flex: { flex: 1, gap: spacing.xs },
   badges: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  answer: { gap: 2, paddingVertical: spacing.sm },
   menu: { minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
   stats: { flexDirection: "row", gap: spacing.sm },
   stat: { flex: 1, gap: 2 },

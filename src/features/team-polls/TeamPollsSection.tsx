@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { humanMessage } from "@/api/errors";
-import { AppText, Button, CardSkeletons, SectionHeader } from "@/components/ui";
+import { AppText, CardSkeletons, SectionHeader } from "@/components/ui";
 import { spacing } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { useActiveClub } from "@/auth/SessionProvider";
@@ -42,9 +42,13 @@ export function TeamPollsSection({ teamId }: { teamId: string }) {
       {shown.map((p) => (
         <TeamPollRow key={p.id} poll={p} onPress={() => router.push(teamPollsHref(clubSlug, teamId, `/${p.id}`))} />
       ))}
-      {polls.length > TEAM_SECTION_MAX ? <Button label="Tout voir" variant="secondary" onPress={() => router.push(teamPollsHref(clubSlug, teamId))} /> : null}
+      {polls.length > TEAM_SECTION_MAX ? (
+        <AppText variant="bodyStrong" color={accent.text} accessibilityRole="link" onPress={() => router.push(teamPollsHref(clubSlug, teamId))} style={styles.more}>
+          Tout voir →
+        </AppText>
+      ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ section: { gap: spacing.sm } });
+const styles = StyleSheet.create({ section: { gap: spacing.sm }, more: { alignSelf: "flex-start" } });

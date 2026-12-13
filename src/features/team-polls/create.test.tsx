@@ -9,7 +9,11 @@ jest.mock("@expo/vector-icons", () => jest.requireActual("./test-utils").iconMoc
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }), SafeAreaView: jest.requireActual("react-native").View }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() }, Stack: { Screen: () => null }, useLocalSearchParams: () => ({ teamId: "t1" }) }));
 jest.mock("@/auth/SessionProvider", () => ({ useActiveClub: () => ({ clubSlug: "club-demo", timezone: "Europe/Paris", people: [{ licencieId: "coach" }, { licencieId: "parent" }] }) }));
-jest.mock("@/features/roles/useRoles", () => ({ useRoles: () => ({ roles: { coachTeams: [{ id: "t1", name: "U15F" }, { id: "t2", name: "U13M" }] } }) }));
+let mockAdmin = false;
+jest.mock("@/features/roles/useRoles", () => ({ useRoles: () => ({ loading: false, roles: { isClubAdmin: mockAdmin, coachTeams: [{ id: "t1", name: "U15F" }, { id: "t2", name: "U13M" }] } }) }));
+jest.mock("@/api/endpoints/teamLife", () => ({
+  teamLifeApi: { teams: jest.fn(() => Promise.resolve({ teams: [{ id: "t3", name: "U11", sexe: null, active: true }, { id: "t1", name: "U15", sexe: "F", active: true }, { id: "t9", name: "Ancienne", sexe: null, active: false }] })) },
+}));
 jest.mock("@/features/team/useTeamOverview", () => ({
   useTeamOverview: () => ({ isPending: false, fetchStatus: "idle", error: null, refetch: jest.fn(), data: { as: "coach", data: { team: { name: "U15F" }, canManage: true } } }),
 }));
@@ -19,6 +23,7 @@ const create = jest.mocked(teamPollsApi.create);
 const created = { id: "p9", targeted: 12, reachable: 10 } as TeamPollDto;
 
 beforeEach(() => {
+  mockAdmin = false;
   create.mockReset();
   jest.mocked(router.replace).mockReset();
   // Horloge figée : seule `Date` est simulée, les minuteries restent réelles.
@@ -45,6 +50,15 @@ describe("création d'un sondage d'équipe", () => {
     await renderWithClient(<NewTeamPollScreen />);
     expect(screen.getByRole("checkbox", { name: "U15F" }).props.accessibilityState.checked).toBe(true);
     expect(screen.getByRole("checkbox", { name: "U13M" }).props.accessibilityState.checked).toBe(false);
+  });
+
+  it("admin du club : toutes les équipes actives du club (même source que Entraînements)", async () => {
+    mockAdmin = true;
+    await renderWithClient(<NewTeamPollScreen />);
+    expect(await screen.findByRole("checkbox", { name: "U11" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "U15F" }).props.accessibilityState.checked).toBe(true);
+    expect(screen.queryByRole("checkbox", { name: "Ancienne" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "U13M" })).toBeNull();
   });
 
   it("poste le bon corps : équipe courante, J+3, tokens de toutes les personnes, valeurs par défaut", async () => {

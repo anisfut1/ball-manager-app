@@ -1,5 +1,5 @@
 import { Alert } from "react-native";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import TeamPollResultsScreen from "@/app/(app)/c/[clubSlug]/equipes/[teamId]/sondages/[pollId]";
 import NewTeamPollScreen from "@/app/(app)/c/[clubSlug]/equipes/[teamId]/sondages/nouveau";
@@ -8,14 +8,15 @@ import { ApiError } from "@/api/errors";
 import { renderWithClient, summary } from "./test-utils";
 
 let mockCanManage = true;
+let mockRolesLoading = false;
 let mockParams: Record<string, string> = { teamId: "t1", pollId: "p1" };
 jest.mock("@expo/vector-icons", () => jest.requireActual("./test-utils").iconMock());
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }), SafeAreaView: jest.requireActual("react-native").View }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() }, Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams }));
+jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() }, Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null }, useLocalSearchParams: () => mockParams }));
 jest.mock("@/auth/SessionProvider", () => ({ useActiveClub: () => ({ clubSlug: "club-demo", timezone: "Europe/Paris", people: [{ licencieId: "coach" }, { licencieId: "parent" }] }) }));
-jest.mock("@/features/roles/useRoles", () => ({ useRoles: () => ({ roles: { coachTeams: [] } }) }));
+jest.mock("@/features/roles/useRoles", () => ({ useRoles: () => ({ loading: mockRolesLoading, roles: { coachTeams: [], isClubAdmin: false } }) }));
 jest.mock("@/features/team/useTeamOverview", () => ({
-  useTeamOverview: () => ({ isPending: false, fetchStatus: "idle", error: null, refetch: jest.fn(), data: { as: "coach", data: { team: { name: "U15F" }, canManage: mockCanManage } } }),
+  useTeamOverview: () => ({ isPending: mockRolesLoading, fetchStatus: "idle", error: null, refetch: jest.fn(), data: mockRolesLoading ? undefined : { as: "coach", data: { team: { name: "U15F" }, canManage: mockCanManage } } }),
 }));
 jest.mock("@/api/endpoints/polls", () => ({ pollsApi: { respond: jest.fn(), detail: jest.fn() } }));
 jest.mock("@/api/endpoints/teamPolls", () => ({
@@ -53,6 +54,7 @@ async function open(r = results()) {
 let alertSpy: jest.SpyInstance;
 beforeEach(() => {
   mockCanManage = true;
+  mockRolesLoading = false;
   mockParams = { teamId: "t1", pollId: "p1" };
   Object.values(api).forEach((f) => jest.mocked(f).mockReset());
   api.list.mockResolvedValue({ polls: [summary("p1", { question: "Quel jour pour le tournoi ?" })] });
@@ -117,7 +119,8 @@ describe("résultats : destinataires", () => {
     await fireEvent.press(screen.getByRole("tab", { name: "Réponses" }));
     await waitFor(() => expect(api.recipients).toHaveBeenCalledWith("club-demo", PEOPLE, "p1", { status: "answered" }));
     expect(await screen.findByText("Prénomc Nomc")).toBeTruthy();
-    expect(screen.getByText(/^Samedi — /)).toBeTruthy();
+    expect(screen.getAllByText("Samedi")).toHaveLength(2); // la barre et la réponse
+    expect(screen.getByText(/10 déc\./)).toBeTruthy();
     await fireEvent.press(screen.getByRole("tab", { name: "Non joignables" }));
     await waitFor(() => expect(api.recipients).toHaveBeenCalledWith("club-demo", PEOPLE, "p1", { status: "unreachable" }));
   });
@@ -126,7 +129,17 @@ describe("résultats : destinataires", () => {
     api.recipients.mockResolvedValue(page([person("c", { response: { optionIds: [], optionLabels: [], text: "Plutôt le soir" }, answeredAt: "2026-12-10T10:00:00Z" })]));
     await open(results({ answerType: "text", options: [] }));
     await fireEvent.press(screen.getByRole("tab", { name: "Réponses" }));
-    expect(await screen.findByText(/^Plutôt le soir — /)).toBeTruthy();
+    expect(await screen.findByText("Plutôt le soir")).toBeTruthy();
+  });
+
+  it("une réponse texte longue (1000 caractères) n'est jamais tronquée, la date garde sa ligne", async () => {
+    const long = `${"Très long avis. ".repeat(66)}Fin.`.slice(0, 1000);
+    api.recipients.mockResolvedValue(page([person("c", { response: { optionIds: [], optionLabels: [], text: long }, answeredAt: "2026-12-10T10:00:00Z" })]));
+    await open(results({ answerType: "text", options: [] }));
+    await fireEvent.press(screen.getByRole("tab", { name: "Réponses" }));
+    const text = await screen.findByText(long);
+    expect(text.props.numberOfLines).toBeUndefined();
+    expect(screen.getByText(/10 déc\./)).toBeTruthy();
   });
 
   it("« Voir plus » envoie le cursor, puis disparaît à la dernière page", async () => {
@@ -147,7 +160,8 @@ describe("résultats : destinataires", () => {
   });
 });
 
-const remindBtn = () => screen.getByRole("button", { name: "Relancer" });
+const remindBtn = () => screen.getByRole("button", { name: "Relancer les sans-réponse" });
+const sendBtn = () => screen.findByRole("button", { name: "Relancer" });
 const disabled = (el: { props: { accessibilityState?: { disabled?: boolean } } }) => el.props.accessibilityState?.disabled === true;
 
 describe("relance", () => {
@@ -160,7 +174,7 @@ describe("relance", () => {
     await open(r);
     expect(disabled(remindBtn())).toBe(true);
     await fireEvent.press(remindBtn());
-    expect(screen.queryByText("Envoyer la relance")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Relancer" })).toBeNull();
     expect(api.remind).not.toHaveBeenCalled();
   });
 
@@ -185,17 +199,17 @@ describe("relance", () => {
     await open();
     await fireEvent.press(remindBtn());
     await fireEvent.changeText(await screen.findByLabelText("Message (facultatif)"), "  Merci de répondre  ");
-    await fireEvent.press(screen.getByRole("button", { name: "Envoyer la relance" }));
+    await fireEvent.press(await sendBtn());
     await waitFor(() => expect(api.remind).toHaveBeenCalledWith("club-demo", PEOPLE, "p1", { message: "Merci de répondre" }));
     await waitFor(() => expect(api.results).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByText("Envoyer la relance")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Relancer" })).toBeNull());
   });
 
   it("sans message : aucun `message` envoyé", async () => {
     api.remind.mockResolvedValue({ reminded: 3, reminders: { used: 2, max: 3, nextAllowedAt: null, history: [] } });
     await open();
     await fireEvent.press(remindBtn());
-    await fireEvent.press(await screen.findByRole("button", { name: "Envoyer la relance" }));
+    await fireEvent.press(await sendBtn());
     await waitFor(() => expect(api.remind).toHaveBeenCalledWith("club-demo", PEOPLE, "p1", {}));
   });
 
@@ -203,16 +217,16 @@ describe("relance", () => {
     api.remind.mockRejectedValue(new ApiError("conflict", "Prochaine relance possible demain à 08:00.", 409, "REMIND_TOO_SOON"));
     await open();
     await fireEvent.press(remindBtn());
-    await fireEvent.press(await screen.findByRole("button", { name: "Envoyer la relance" }));
+    await fireEvent.press(await sendBtn());
     expect(await screen.findByText("Prochaine relance possible demain à 08:00.")).toBeTruthy();
-    expect(screen.getByText("Envoyer la relance")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Relancer" })).toBeTruthy();
   });
 
   it("POLL_CLOSED : les résultats sont rechargés", async () => {
     api.remind.mockRejectedValue(new ApiError("conflict", "Ce sondage est clos.", 409, "POLL_CLOSED"));
     await open();
     await fireEvent.press(remindBtn());
-    await fireEvent.press(await screen.findByRole("button", { name: "Envoyer la relance" }));
+    await fireEvent.press(await sendBtn());
     await waitFor(() => expect(api.results).toHaveBeenCalledTimes(2));
   });
 
@@ -231,6 +245,7 @@ describe("relance", () => {
 });
 
 const menu = async () => fireEvent.press(await screen.findByRole("button", { name: "Actions du sondage" }));
+const choose = async (button: { onPress?: () => void } | undefined) => act(async () => button?.onPress?.());
 const lastAlert = () => alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; style?: string; onPress?: () => void }[]];
 
 describe("clore et supprimer", () => {
@@ -241,7 +256,10 @@ describe("clore et supprimer", () => {
     const [title, message, buttons] = lastAlert();
     expect([title, message]).toEqual(["Clore ce sondage ?", "Plus personne ne pourra répondre."]);
     expect(buttons.map((b) => b.text)).toEqual(["Annuler", "Clore"]);
-    buttons[0]!.onPress?.();
+    // La feuille reste ouverte pendant l'alerte (sinon iOS peut la perdre) ; « Annuler » ne change rien.
+    expect(screen.getByRole("button", { name: "Supprimer le sondage" })).toBeTruthy();
+    await choose(buttons[0]);
+    expect(screen.getByRole("button", { name: "Supprimer le sondage" })).toBeTruthy();
     expect(api.close).not.toHaveBeenCalled();
   });
 
@@ -250,9 +268,10 @@ describe("clore et supprimer", () => {
     await open();
     await menu();
     await fireEvent.press(await screen.findByRole("button", { name: "Clore le sondage" }));
-    lastAlert()[2][1]!.onPress?.();
+    await choose(lastAlert()[2][1]);
     await waitFor(() => expect(api.close).toHaveBeenCalledWith("club-demo", PEOPLE, "p1"));
     await waitFor(() => expect(api.results).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("button", { name: "Supprimer le sondage" })).toBeNull();
   });
 
   it("sondage clos : seule l'action « Supprimer » est proposée", async () => {
@@ -270,7 +289,7 @@ describe("clore et supprimer", () => {
     expect(title).toBe("Supprimer ce sondage ?");
     expect(message).toBe("Ses 7 réponses et son historique de relances seront effacés. Cette action est irréversible.");
     expect(buttons.map((b) => [b.text, b.style])).toEqual([["Annuler", "cancel"], ["Supprimer", "destructive"]]);
-    buttons[0]!.onPress?.();
+    await choose(buttons[0]);
     expect(api.remove).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -280,7 +299,7 @@ describe("clore et supprimer", () => {
     await open();
     await menu();
     await fireEvent.press(await screen.findByRole("button", { name: "Supprimer le sondage" }));
-    lastAlert()[2][1]!.onPress?.();
+    await choose(lastAlert()[2][1]);
     await waitFor(() => expect(api.remove).toHaveBeenCalledWith("club-demo", PEOPLE, "p1"));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/c/club-demo/equipes/t1"));
   });
@@ -297,6 +316,13 @@ describe("sentinelles", () => {
     expect(api.results).not.toHaveBeenCalled();
     expect(api.recipients).not.toHaveBeenCalled();
     expect(api.list).not.toHaveBeenCalled();
+  });
+
+  it("CoachGate : tant que les rôles chargent, pas de « Réservé aux coachs »", async () => {
+    mockCanManage = false;
+    mockRolesLoading = true;
+    await renderWithClient(<TeamPollResultsScreen />);
+    expect(screen.queryByText("Réservé aux coachs")).toBeNull();
   });
 
   it("(d) sondage clos : aucune réponse ni relance n'est envoyée, et aucun contrôle de réponse n'est rendu", async () => {

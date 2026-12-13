@@ -1,25 +1,28 @@
 import { StyleSheet } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { KeyboardAvoidingRoot, Screen } from "@/components/ui";
-import { useRoles } from "@/features/roles/useRoles";
 import { CoachGate } from "@/features/team-polls/CoachGate";
 import { TeamPollForm } from "@/features/team-polls/TeamPollForm";
+import { useManagedTeams } from "@/features/team-polls/useManagedTeams";
 
-/** Nouveau sondage d'équipe : l'équipe courante d'abord, puis les autres équipes coachées. */
+/** Nouveau sondage d'équipe : l'équipe courante d'abord, puis les autres équipes gérées. */
 export default function NewTeamPollScreen() {
   const { teamId = "" } = useLocalSearchParams<{ teamId: string }>();
-  const { roles } = useRoles();
   return (
     // Le bouton « Envoyer » reste au-dessus du clavier : la racine remonte, le défilement ne compense pas deux fois.
     <KeyboardAvoidingRoot style={styles.root}>
       <Screen automaticallyAdjustKeyboardInsets={false}>
         <Stack.Screen options={{ headerShown: true, title: "Nouveau sondage", headerBackTitle: "Sondages" }} />
         <CoachGate teamId={teamId}>
-          {(team) => <TeamPollForm teamId={team.id} teams={[team, ...roles.coachTeams.filter((t) => t.id !== team.id).map(({ id, name }) => ({ id, name }))]} />}
+          {(team) => <FormWithTeams team={team} />}
         </CoachGate>
       </Screen>
     </KeyboardAvoidingRoot>
   );
+}
+
+function FormWithTeams({ team }: { team: { id: string; name: string } }) {
+  return <TeamPollForm teamId={team.id} teams={useManagedTeams(team)} />;
 }
 
 const styles = StyleSheet.create({ root: { flex: 1 } });

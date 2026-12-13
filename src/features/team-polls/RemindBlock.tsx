@@ -29,7 +29,7 @@ export function RemindBlock({ pollId, results }: { pollId: string; results: Team
       <SectionHeader title="Relance" />
       <Card style={styles.card}>
         <AppText variant="callout">{`Relances : ${reminders.used}/${reminders.max}`}</AppText>
-        <Button label="Relancer" variant="secondary" disabled={!state.canRemind} onPress={() => setOpen(true)} />
+        <Button label="Relancer les sans-réponse" variant="secondary" disabled={!state.canRemind} onPress={() => setOpen(true)} />
         {state.reason ? (
           <AppText variant="meta" tone="muted">
             {reasonText(state.reason, reminders.nextAllowedAt, timezone)}
@@ -68,7 +68,7 @@ function RemindSheet({ pollId, results, onClose }: { pollId: string; results: Te
       </View>
       <AppText variant="callout">{`Relances : ${reminders.used}/${reminders.max}`}</AppText>
       <View style={styles.field}>
-        <Button label="Envoyer la relance" loading={pending} disabled={!state.canRemind} onPress={() => remind(text ? { message: text } : {})} />
+        <Button label="Relancer" loading={pending} disabled={!state.canRemind} onPress={() => remind(text ? { message: text } : {})} />
         {error ? <Banner tone="danger" message={error} /> : null}
       </View>
     </Sheet>

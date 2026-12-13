@@ -47,7 +47,7 @@ describe("page d'équipe : sondages de l'équipe", () => {
     await renderWithClient(<TeamPage teamId="t1" />);
     await screen.findByText("Question a");
     expect(screen.getAllByText(/^Question /).map((n) => n.props.children)).toEqual(["Question a", "Question b", "Question c"]);
-    await fireEvent.press(screen.getByRole("button", { name: "Tout voir" }));
+    await fireEvent.press(screen.getByRole("link", { name: "Tout voir →" }));
     expect(router.push).toHaveBeenCalledWith("/c/club-demo/equipes/t1/sondages");
   });
 
@@ -56,7 +56,7 @@ describe("page d'équipe : sondages de l'équipe", () => {
     list.mockResolvedValue({ polls: [summary("a"), summary("b"), summary("c")] });
     await renderWithClient(<TeamPage teamId="t1" />);
     await screen.findByText("Question c");
-    expect(screen.queryByRole("button", { name: "Tout voir" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Tout voir/ })).toBeNull();
   });
 
   it("ligne : question, badge, réponses, échéance", async () => {
