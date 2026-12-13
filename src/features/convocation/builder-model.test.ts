@@ -2,15 +2,16 @@ import type { MatchTeamLifeDto } from "@/api/endpoints/teamLife";
 import { initialDraft, meetingPresets, toDraftBody, toggle, validate } from "./builder-model";
 
 const TZ = "Europe/Paris";
+const reminders = { used: 0, max: 3, nextAllowedAt: null, history: [] };
 const lic = (id: string) => ({ id, firstName: id, lastName: "Exemple", photoUrl: null });
 function data(isHome: boolean, draft: Partial<NonNullable<MatchTeamLifeDto["convocation"]>["draft"]> | null = null): MatchTeamLifeDto {
   return {
     match: { id: "m1", team: { id: "t", name: "U15F" }, startsAt: "2026-10-17T16:00:00Z", isHome, opponent: "Agde", venueName: isHome ? "Gymnase du club" : "Salle d'Agde", venueAddress: null, status: "scheduled" },
     canManage: true,
     matchClosed: false,
-    availability: { openedAt: "2026-10-10T10:00:00Z", remindedAt: null, counts: { available: 2, unavailable: 1, uncertain: 0, noResponse: 0, total: 3 }, roster: [{ licencie: lic("lina"), response: "AVAILABLE", respondedAt: null }, { licencie: lic("emma"), response: "AVAILABLE", respondedAt: null }, { licencie: lic("zoe"), response: "UNAVAILABLE", respondedAt: null }] },
+    availability: { openedAt: "2026-10-10T10:00:00Z", remindedAt: null, reminders, counts: { available: 2, unavailable: 1, uncertain: 0, noResponse: 0, total: 3 }, roster: [{ licencie: lic("lina"), response: "AVAILABLE", respondedAt: null }, { licencie: lic("emma"), response: "AVAILABLE", respondedAt: null }, { licencie: lic("zoe"), response: "UNAVAILABLE", respondedAt: null }] },
     laundry: { assignee: null },
-    convocation: draft ? { id: "c1", revision: 0, sentAt: null, draft: { licencieIds: [], meetingAt: null, meetingPoint: null, meetingVenueId: null, coachMessage: null, ...draft }, sent: null, hasUnsentChanges: false, remindedAt: null, matchChanges: [], counts: { convoked: 0, confirmed: 0, declined: 0, pending: 0 }, recipients: [] } : null,
+    convocation: draft ? { id: "c1", revision: 0, sentAt: null, draft: { licencieIds: [], meetingAt: null, meetingPoint: null, meetingVenueId: null, coachMessage: null, ...draft }, sent: null, hasUnsentChanges: false, remindedAt: null, reminders, matchChanges: [], counts: { convoked: 0, confirmed: 0, declined: 0, pending: 0 }, recipients: [] } : null,
   };
 }
 
