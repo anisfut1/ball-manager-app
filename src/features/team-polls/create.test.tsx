@@ -1,0 +1,112 @@
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { router } from "expo-router";
+import NewTeamPollScreen from "@/app/(app)/c/[clubSlug]/equipes/[teamId]/sondages/nouveau";
+import { teamPollsApi, type TeamPollDto } from "@/api/endpoints/teamPolls";
+import { ApiError } from "@/api/errors";
+import { renderWithClient } from "./test-utils";
+
+jest.mock("@expo/vector-icons", () => jest.requireActual("./test-utils").iconMock());
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }), SafeAreaView: jest.requireActual("react-native").View }));
+jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() }, Stack: { Screen: () => null }, useLocalSearchParams: () => ({ teamId: "t1" }) }));
+jest.mock("@/auth/SessionProvider", () => ({ useActiveClub: () => ({ clubSlug: "club-demo", timezone: "Europe/Paris", people: [{ licencieId: "coach" }, { licencieId: "parent" }] }) }));
+jest.mock("@/features/roles/useRoles", () => ({ useRoles: () => ({ roles: { coachTeams: [{ id: "t1", name: "U15F" }, { id: "t2", name: "U13M" }] } }) }));
+jest.mock("@/features/team/useTeamOverview", () => ({
+  useTeamOverview: () => ({ isPending: false, fetchStatus: "idle", error: null, refetch: jest.fn(), data: { as: "coach", data: { team: { name: "U15F" }, canManage: true } } }),
+}));
+jest.mock("@/api/endpoints/teamPolls", () => ({ teamPollsApi: { create: jest.fn() }, teamPollTokens: (ids: string[]) => ids.map((i) => `as:${i}`) }));
+
+const create = jest.mocked(teamPollsApi.create);
+const created = { id: "p9", targeted: 12, reachable: 10 } as TeamPollDto;
+
+beforeEach(() => {
+  create.mockReset();
+  jest.mocked(router.replace).mockReset();
+  // Horloge figée : seule `Date` est simulée, les minuteries restent réelles.
+  jest.useFakeTimers({ now: new Date("2026-12-14T10:00:00Z"), doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask", "requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+});
+afterEach(() => jest.useRealTimers());
+
+const send = () => screen.getByRole("button", { name: "Envoyer le sondage" });
+async function fill() {
+  await fireEvent.changeText(screen.getByLabelText("Question"), "  Quel jour pour le tournoi ?  ");
+  await fireEvent.changeText(screen.getByLabelText("Choix 1"), "Samedi");
+  await fireEvent.changeText(screen.getByLabelText("Choix 2"), "Dimanche");
+}
+
+describe("création d'un sondage d'équipe", () => {
+  it("bouton désactivé tant que le brouillon est invalide", async () => {
+    await renderWithClient(<NewTeamPollScreen />);
+    expect(send().props.accessibilityState.disabled).toBe(true);
+    await fill();
+    expect(send().props.accessibilityState.disabled).toBeFalsy();
+  });
+
+  it("équipe courante cochée d'office, les autres équipes coachées proposées", async () => {
+    await renderWithClient(<NewTeamPollScreen />);
+    expect(screen.getByRole("checkbox", { name: "U15F" }).props.accessibilityState.checked).toBe(true);
+    expect(screen.getByRole("checkbox", { name: "U13M" }).props.accessibilityState.checked).toBe(false);
+  });
+
+  it("poste le bon corps : équipe courante, J+3, tokens de toutes les personnes, valeurs par défaut", async () => {
+    create.mockResolvedValue(created);
+    await renderWithClient(<NewTeamPollScreen />);
+    await fill();
+    await fireEvent.press(send());
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create).toHaveBeenCalledWith("club-demo", {
+      question: "Quel jour pour le tournoi ?",
+      answerType: "single",
+      options: ["Samedi", "Dimanche"],
+      closesAt: "2026-12-17T10:00:00.000Z",
+      teamIds: ["t1"],
+      resultsVisibility: "staff",
+      autoRemind: true,
+      tokens: ["as:coach", "as:parent"],
+    });
+  });
+
+  it("types, durée, équipes et interrupteurs se retrouvent dans le corps ; texte libre sans choix", async () => {
+    create.mockResolvedValue(created);
+    await renderWithClient(<NewTeamPollScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Question"), "Des idées ?");
+    await fireEvent.press(screen.getByRole("tab", { name: "Texte libre" }));
+    expect(screen.queryByLabelText("Choix 1")).toBeNull();
+    await fireEvent.press(screen.getByRole("tab", { name: "1 semaine" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "U13M" }));
+    await fireEvent(screen.getByLabelText("Les joueurs voient les résultats"), "valueChange", true);
+    await fireEvent(screen.getByLabelText("Relance automatique 48 h avant la fin"), "valueChange", false);
+    await fireEvent.press(send());
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    const body = create.mock.calls[0]![1];
+    expect(body).not.toHaveProperty("options");
+    expect(body).toMatchObject({ answerType: "text", teamIds: ["t1", "t2"], closesAt: "2026-12-21T10:00:00.000Z", resultsVisibility: "respondents", autoRemind: false });
+  });
+
+  it("choix : 2 au départ, ajout et retrait, jamais moins de 2", async () => {
+    await renderWithClient(<NewTeamPollScreen />);
+    expect(screen.queryByRole("button", { name: /^Retirer le choix/ })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Ajouter un choix" }));
+    expect(screen.getByLabelText("Choix 3")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Retirer le choix 3" }));
+    expect(screen.queryByLabelText("Choix 3")).toBeNull();
+  });
+
+  it("une erreur 409 s'affiche sous le bouton et l'écran ne navigue pas", async () => {
+    create.mockRejectedValue(new ApiError("conflict", "Cette équipe a déjà 5 sondages ouverts.", 409, "TOO_MANY_OPEN_TEAM_POLLS"));
+    await renderWithClient(<NewTeamPollScreen />);
+    await fill();
+    await fireEvent.press(send());
+    expect(await screen.findByText("Cette équipe a déjà 5 sondages ouverts.")).toBeTruthy();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("après un succès, on arrive sur les résultats (replace) avec les chiffres figés à l'envoi", async () => {
+    create.mockResolvedValue(created);
+    await renderWithClient(<NewTeamPollScreen />);
+    await fill();
+    await act(async () => {
+      await fireEvent.press(send());
+    });
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/c/club-demo/equipes/t1/sondages/p9?sent=1&targeted=12&reachable=10"));
+  });
+});
