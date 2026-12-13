@@ -6,7 +6,8 @@ import { AppText, Banner, Button, Card, SectionHeader, SegmentedControl, TextFie
 import { colors, radius, spacing, TOUCH_TARGET } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { useActiveClub } from "@/auth/SessionProvider";
-import { buildRespondBody, defaultPersonId, draftOf, isValidDraft, percent, pollDeadline, pollEyebrow, TEXT_MAX, toggleOption, type Draft } from "./poll-model";
+import { PollBars } from "./PollBars";
+import { buildRespondBody, defaultPersonId, draftOf, isValidDraft, pollDeadline, pollEyebrow, TEXT_MAX, toggleOption, type Draft } from "./poll-model";
 import { useRespondPoll } from "./usePoll";
 
 /** Réponse à un sondage : une personne à la fois, jamais d'autres personnes que celles de l'appareil. */
@@ -93,22 +94,7 @@ function Results({ results }: { results: NonNullable<PollPublicDetailDto["result
   return (
     <View style={styles.results}>
       <SectionHeader title="Résultats" />
-      {options?.map((o) => {
-        const pct = percent(o.count, answered);
-        return (
-          <View key={o.id} style={styles.result} accessible accessibilityLabel={`${o.label} : ${o.count} réponses, ${pct} %`}>
-            <View style={styles.resultLine}>
-              <AppText variant="callout" style={styles.flex}>
-                {o.label}
-              </AppText>
-              <AppText variant="callout" tone="muted">{`${o.count} · ${pct} %`}</AppText>
-            </View>
-            <View style={styles.track}>
-              <View style={[styles.bar, { width: `${pct}%` }]} />
-            </View>
-          </View>
-        );
-      })}
+      {options ? <PollBars options={options} answered={answered} /> : null}
       <AppText variant="meta" tone="muted">{`${answered} réponses`}</AppText>
     </View>
   );
@@ -124,8 +110,4 @@ const styles = StyleSheet.create({
   choice: { minHeight: TOUCH_TARGET, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised },
   flex: { flex: 1 },
   results: { gap: spacing.md },
-  result: { gap: spacing.xs },
-  resultLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  track: { height: 8, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted, overflow: "hidden" },
-  bar: { height: 8, borderRadius: radius.sm, backgroundColor: colors.info },
 });

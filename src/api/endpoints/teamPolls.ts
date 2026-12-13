@@ -14,17 +14,20 @@ export type TeamPollRecipientListDto = Dto<"PollRecipientListDto">;
 export type TeamPollRecipient = Dto<"PollRecipientDto">;
 export type TeamPollRemindResultDto = Dto<"PollRemindResultDto">;
 export type TeamPollReminders = TeamPollResultsDto["reminders"];
-export type CreateTeamPollBody = Omit<Dto<"CreateTeamPollDto">, "tokens">;
+export type CreateTeamPollBody = Dto<"CreateTeamPollDto">;
 export type TeamPollRemindBody = Pick<Dto<"TeamPollRemindDto">, "message" | "licencieIds">;
 /** `no_response`, `answered`, `unreachable` ou `option:<id>`. */
 export type TeamPollRecipientStatus = "no_response" | "answered" | "unreachable";
 
-const asTokens = (licencieIds: readonly string[]) => licencieIds.map((id) => `as:${id}`);
+/** Personnes de l'appareil : `as:<licencieId>`. */
+export const teamPollTokens = (licencieIds: readonly string[]) => licencieIds.map((id) => `as:${id}`);
+const asTokens = teamPollTokens;
 const path = (clubSlug: string, pollId: string) => ({ path: { clubSlug, pollId } });
 
 export const teamPollsApi = {
-  create: (clubSlug: string, people: readonly string[], body: CreateTeamPollBody) =>
-    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-polls", { params: { path: { clubSlug } }, headers: auth(clubSlug), body: { ...body, tokens: asTokens(people) } })),
+  /** Crée ET envoie : le corps porte déjà les `tokens` (voir `toCreateBody`). */
+  create: (clubSlug: string, body: CreateTeamPollBody) =>
+    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-polls", { params: { path: { clubSlug } }, headers: auth(clubSlug), body })),
 
   list: (clubSlug: string, people: readonly string[]) =>
     call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-polls/list", { params: { path: { clubSlug } }, headers: auth(clubSlug), body: { tokens: asTokens(people) } })),
