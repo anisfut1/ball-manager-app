@@ -57,6 +57,8 @@ function publicRoute(slug: string, segments: string[], url: NormalizedUrl): AppR
       return id && ID.test(id) ? `${club(slug)}/equipes/${id}` : "/equipes";
     case "derogations":
       return id && ID.test(id) && !sub ? `${club(slug)}/derogations/${id}` : `${club(slug)}/derogations`;
+    case "sondages":
+      return id && ID.test(id) ? `${club(slug)}/sondages/${id}` : club(slug);
     case "tables":
       return `${club(slug)}/tables`;
     case "compte":
