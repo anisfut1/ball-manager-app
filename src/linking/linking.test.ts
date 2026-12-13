@@ -1,5 +1,6 @@
 import { createDeduper, internalPathFor, resolveDestination } from "./resolveDestination";
 import { normalizePath } from "./normalizeIncomingUrl";
+import { notificationPath } from "@/push/notification-path";
 import { clearPendingDestination, peekPendingDestination, setPendingDestination, takePendingDestination } from "./pendingDestination";
 
 const W = "https://www.ball-manager.fr";
@@ -37,6 +38,25 @@ describe("résolveur de liens (Universal Links, schéma, push)", () => {
     const d = resolveDestination(`${W}/public/sc-sete/matchs/m1?token=abcdefgh123#convocation`);
     expect(d).toEqual({ kind: "bootstrap", clubSlug: "sc-sete", token: "abcdefgh123", then: "/c/sc-sete/matchs/m1?section=convocation" });
     expect(resolveDestination(`${W}/public/sc-sete/tables#token=abcdefgh123`)).toMatchObject({ kind: "bootstrap", then: "/c/sc-sete/tables" });
+  });
+
+  it("sondage : id valide → écran de réponse, sinon accueil du club", () => {
+    const id = "3f2c9d1e-5b7a-4c1e-9a64-0d2f6a8b1c11";
+    expect(resolveDestination(`${W}/public/sc-sete/sondages/${id}`)).toEqual({ kind: "route", clubSlug: "sc-sete", route: `/c/sc-sete/sondages/${id}` });
+    expect(resolveDestination(`${W}/public/sc-sete/sondages/pas valide!`)).toEqual({ kind: "route", clubSlug: "sc-sete", route: "/c/sc-sete" });
+    expect(resolveDestination(`${W}/public/sc-sete/sondages`)).toEqual({ kind: "route", clubSlug: "sc-sete", route: "/c/sc-sete" });
+  });
+
+  it("sondage avec lien personnel : échangé puis écran de réponse", () => {
+    const id = "3f2c9d1e-5b7a-4c1e-9a64-0d2f6a8b1c11";
+    expect(resolveDestination(`${W}/public/sc-sete/sondages/${id}?token=abcdefgh123`)).toEqual({ kind: "bootstrap", clubSlug: "sc-sete", token: "abcdefgh123", then: `/c/sc-sete/sondages/${id}` });
+  });
+
+  it("notification de sondage : chemin du payload → écran de réponse", () => {
+    const id = "3f2c9d1e-5b7a-4c1e-9a64-0d2f6a8b1c11";
+    const path = notificationPath({ request: { content: { data: null }, trigger: { type: "push", payload: { path: `/public/sc-sete-basket/sondages/${id}` } } } });
+    expect(path).toBe(`/public/sc-sete-basket/sondages/${id}`);
+    expect(resolveDestination(path!)).toEqual({ kind: "route", clubSlug: "sc-sete-basket", route: `/c/sc-sete-basket/sondages/${id}` });
   });
 
   it("lien de connexion à usage unique", () => {

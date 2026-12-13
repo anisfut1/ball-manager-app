@@ -7,6 +7,7 @@ export const queryKeys = {
   actionCenterAll: (slug: string) => ["action-center", slug] as const,
   planning: (slug: string, from: string, to: string) => ["planning", slug, from, to] as const,
   planningAll: (slug: string) => ["planning", slug] as const,
+  poll: (slug: string, pollId: string) => ["poll", slug, pollId] as const,
   match: (slug: string, matchId: string) => ["match", slug, matchId] as const,
   matchTeamLife: (slug: string, matchId: string) => ["match-team-life", slug, matchId] as const,
   laundrySuggestions: (slug: string, matchId: string) => ["laundry-suggestions", slug, matchId] as const,
