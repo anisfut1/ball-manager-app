@@ -9,14 +9,16 @@ import { Card } from "./Card";
  * Carte de l'Action Center : « LINA · U15F » / titre / détails / réponse.
  * Le liseré d'accent signale ce qui attend une réponse.
  */
-export function ActionCard({ eyebrow, title, children, pending = false, footer, onPress }: { eyebrow: string; title: string; children?: ReactNode; pending?: boolean; footer?: ReactNode; onPress?: () => void }) {
+export function ActionCard({ eyebrow, title, children, pending = false, footer, onPress, titleLines }: { eyebrow: string; title: string; titleLines?: number; children?: ReactNode; pending?: boolean; footer?: ReactNode; onPress?: () => void }) {
   const accent = useClubAccent();
   const head = (
     <>
       <AppText variant="eyebrow" color={accent.text} numberOfLines={1}>
         {eyebrow}
       </AppText>
-      <AppText variant="headline">{title}</AppText>
+      <AppText variant="headline" numberOfLines={titleLines}>
+        {title}
+      </AppText>
     </>
   );
   return (

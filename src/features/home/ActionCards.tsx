@@ -11,8 +11,9 @@ import { ActionCard, AppText, Badge, Banner, Button, ChoiceGroup } from "@/compo
 import { colors, spacing } from "@/design";
 import { formatTime, relativeDay, relativeDayTime } from "@/lib/dates";
 import { AVAILABILITY_CHOICES, CONVOCATION_CHOICES, matchTitle, TRAINING_CHOICES } from "@/features/team-life/labels";
-import { isPending, personLabel } from "./action-center-model";
+import { isPending, personLabel, pollPeopleLabel } from "./action-center-model";
 import type { OptimisticAnswer } from "./action-center-model";
+import { pollDeadline, pollEyebrow } from "@/features/polls/poll-model";
 
 type Answer = (a: OptimisticAnswer) => void;
 
@@ -66,6 +67,17 @@ export function ActionItem({ action, answer, disabled }: { action: ActionCenterA
           ) : (
             <ChoiceGroup accessibilityLabel={`Convocation de ${action.firstName}`} choices={CONVOCATION_CHOICES} value={action.currentResponse === "PENDING" ? null : action.currentResponse} disabled={disabled} onChange={(response) => answer({ kind: "convocation", matchId: m.id, licencieId: action.licencieId, response })} />
           )}
+        </ActionCard>
+      );
+    }
+    case "CLUB_POLL": {
+      const poll = action.poll;
+      const reminded = action.people.some((p) => p.reminded && p.currentResponse === null);
+      return (
+        <ActionCard eyebrow={pollEyebrow(poll)} title={poll.question} titleLines={2} pending={isPending(action)} onPress={() => router.push(`/c/${club.clubSlug}/sondages/${poll.id}`)}>
+          {action.people.length > 1 ? <Line icon="people-outline" text={`Pour ${pollPeopleLabel(action.people)}`} /> : null}
+          <Line icon="time-outline" text={pollDeadline(poll.closesAt, tz)} />
+          {reminded ? <Badge tone="warning" label={poll.scope === "club" ? "Le club attend ta réponse" : "Ton coach attend ta réponse"} /> : null}
         </ActionCard>
       );
     }

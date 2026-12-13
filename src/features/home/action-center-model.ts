@@ -13,6 +13,8 @@ export function actionKey(action: ActionCenterAction): string {
       return `convocation:${action.match.id}:${action.licencieId}`;
     case "COACH_MATCH":
       return `coach-match:${action.match.id}`;
+    case "CLUB_POLL":
+      return `poll:${action.poll.id}`;
     case "LAUNDRY_DUTY":
       return `laundry:${action.match.id}:${action.licencieId}`;
   }
@@ -43,13 +45,15 @@ export function applyAnswer(dto: ActionCenterDto, answer: OptimisticAnswer): Act
 }
 
 /** Une action attend-elle encore une réponse ? (liseré « à faire ») */
-export function isPending(action: ActionCenterAction): boolean {
+export function isPending(action: ActionCenterAction, now: Date = new Date()): boolean {
   switch (action.type) {
     case "TRAINING_RESPONSE":
     case "MATCH_AVAILABILITY":
       return action.currentResponse === null;
     case "CONVOCATION_RESPONSE":
       return action.currentResponse === "PENDING" && !action.matchClosed;
+    case "CLUB_POLL":
+      return new Date(action.poll.closesAt).getTime() > now.getTime() && action.people.some((p) => p.currentResponse === null);
     case "LAUNDRY_DUTY":
       return action.seenAt === null;
     case "COACH_MATCH":
@@ -59,8 +63,8 @@ export function isPending(action: ActionCenterAction): boolean {
   }
 }
 
-/** Ordre de la Home : ce qui attend une réponse d'abord (convocation > dispo > entraînement > maillots), puis le reste. */
-const WEIGHT: Record<ActionCenterAction["type"], number> = { CONVOCATION_RESPONSE: 0, MATCH_AVAILABILITY: 1, TRAINING_RESPONSE: 2, LAUNDRY_DUTY: 3, COACH_MATCH: 4, COACH_TRAINING_SUMMARY: 5 };
+/** Ordre de la Home : ce qui attend une réponse d'abord (convocation > dispo > entraînement > sondage > maillots), puis le reste. */
+const WEIGHT: Record<ActionCenterAction["type"], number> = { CONVOCATION_RESPONSE: 0, MATCH_AVAILABILITY: 1, TRAINING_RESPONSE: 2, CLUB_POLL: 3, LAUNDRY_DUTY: 4, COACH_MATCH: 5, COACH_TRAINING_SUMMARY: 6 };
 
 export function sortActions(actions: readonly ActionCenterAction[]): ActionCenterAction[] {
   return [...actions].sort((a, b) => Number(isPending(b)) - Number(isPending(a)) || WEIGHT[a.type] - WEIGHT[b.type]);
@@ -69,4 +73,11 @@ export function sortActions(actions: readonly ActionCenterAction[]): ActionCente
 /** « LINA · U15F » : à qui s'adresse l'action (plusieurs enfants sur l'appareil). */
 export function personLabel(firstName: string, teamName: string | null | undefined): string {
   return teamName ? `${firstName} · ${teamName}` : firstName;
+}
+
+/** « Lina », « Lina et Adam », « Lina, Adam et Sami » : pour qui répond-on. */
+export function pollPeopleLabel(people: readonly { firstName: string }[]): string {
+  const names = people.map((p) => p.firstName);
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
 }

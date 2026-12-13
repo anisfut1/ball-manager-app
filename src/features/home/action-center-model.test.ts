@@ -1,5 +1,6 @@
+import type { ClubPollAction } from "@/api/endpoints/polls";
 import type { ActionCenterAction, ActionCenterDto, TrainingOccurrenceDto } from "@/api/endpoints/teamLife";
-import { actionKey, applyAnswer, isPending, personLabel, sortActions } from "./action-center-model";
+import { actionKey, applyAnswer, isPending, personLabel, pollPeopleLabel, sortActions } from "./action-center-model";
 
 const team = { id: "t-u15f", name: "U15F" };
 const training = (id: string): TrainingOccurrenceDto => ({ id, seriesId: null, team, startsAt: "2026-10-16T17:00:00Z", endsAt: "2026-10-16T18:30:00Z", location: { clubVenueId: null, label: "Gymnase" } as TrainingOccurrenceDto["location"], status: "scheduled", cancelReason: null, isModified: false, counts: null, canManage: false, attendance: null });
@@ -44,3 +45,40 @@ describe("Action Center", () => {
     expect(personLabel("Lina", null)).toBe("Lina");
   });
 });
+
+describe("sondage du club", () => {
+  const NOW = new Date("2026-10-15T10:00:00Z");
+  const response = { optionIds: ["a"], textAnswer: null, updatedAt: "2026-10-14T10:00:00Z" };
+  const person = (firstName: string, answered: boolean) => ({ licencieId: firstName.toLowerCase(), firstName, currentResponse: answered ? response : null, reminded: false });
+  const poll = (people: ClubPollAction["people"], closesAt = "2026-10-20T10:00:00Z"): ClubPollAction => ({
+    type: "CLUB_POLL",
+    poll: { id: "p1", scope: "club", question: "Tournoi ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt, teamName: null },
+    people,
+  });
+
+  it("clé stable par sondage (pas par personne)", () => {
+    expect(actionKey(poll([person("Lina", false), person("Adam", false)]))).toBe("poll:p1");
+  });
+
+  it("en attente : une personne sans réponse et sondage ouvert", () => {
+    expect(isPending(poll([person("Lina", true), person("Adam", false)]), NOW)).toBe(true);
+  });
+  it("tout le monde a répondu : plus en attente", () => {
+    expect(isPending(poll([person("Lina", true), person("Adam", true)]), NOW)).toBe(false);
+  });
+  it("sondage clos : plus en attente, même sans réponse", () => {
+    expect(isPending(poll([person("Lina", false)], "2026-10-15T09:00:00Z"), NOW)).toBe(false);
+  });
+
+  it("tri : après un entraînement en attente, avant les maillots", () => {
+    const sorted = sortActions([laundry, poll([person("Lina", false)], "2099-01-01T00:00:00Z"), trainingAction, coachSummary]);
+    expect(sorted.map((a) => a.type)).toEqual(["TRAINING_RESPONSE", "CLUB_POLL", "LAUNDRY_DUTY", "COACH_TRAINING_SUMMARY"]);
+  });
+
+  it("libellé des personnes : 1, 2 puis 3 prénoms", () => {
+    expect(pollPeopleLabel([{ firstName: "Lina" }])).toBe("Lina");
+    expect(pollPeopleLabel([{ firstName: "Lina" }, { firstName: "Adam" }])).toBe("Lina et Adam");
+    expect(pollPeopleLabel([{ firstName: "Lina" }, { firstName: "Adam" }, { firstName: "Sami" }])).toBe("Lina, Adam et Sami");
+  });
+});
+

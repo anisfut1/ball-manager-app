@@ -58,7 +58,7 @@ function MemberHome() {
   const tablesDone = board.data ? (board.data.entries.find((e) => e.licencie.id === as)?.done ?? 0) : null;
 
   const actions = useMemo(() => sortActions(center.data?.actions ?? []), [center.data]);
-  const todo = actions.filter(isPending).length;
+  const todo = actions.filter((a) => isPending(a)).length;
   const agenda = useMemo(() => (home.data ? buildAgenda(home.data, center.data) : []), [home.data, center.data]);
   const severalPeople = (center.data?.people.length ?? 0) > 1;
   const base = `/c/${club.slug}`;
