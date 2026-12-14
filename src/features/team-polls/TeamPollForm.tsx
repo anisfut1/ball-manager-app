@@ -120,7 +120,7 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
 
         <View style={styles.field}>
           {/* Erreur du serveur : juste au-dessus du bouton. */}
-          {error ? <Banner tone="danger" message={error} /> : null}
+          {error ? <Banner tone="danger" message={error} /> : submitted && issues.length > 0 ? <Banner tone="danger" message="Corrige les champs en rouge avant d'envoyer." /> : null}
           <Button label="Envoyer le sondage" loading={pending} onPress={submit} />
         </View>
     </View>

@@ -170,6 +170,39 @@ describe("création d'un sondage d'équipe", () => {
       expect(Haptics.notificationAsync).toHaveBeenCalledWith("error");
     });
 
+    const BANNER = "Corrige les champs en rouge avant d'envoyer.";
+
+    it("bandeau : absent à l'ouverture, visible après un appui avec erreurs, disparu une fois corrigé", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      expect(screen.queryByText(BANNER)).toBeNull();
+      await fireEvent.press(send());
+      expect(colorOf(screen.getByText(BANNER))).toBe(colors.danger);
+      const tree = JSON.stringify(screen.toJSON());
+      expect(tree.indexOf(BANNER)).toBeLessThan(tree.indexOf("Envoyer le sondage"));
+      await fill();
+      expect(screen.queryByText(BANNER)).toBeNull();
+    });
+
+    it("bandeau : jamais pour un formulaire valide", async () => {
+      create.mockResolvedValue(created);
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.press(send());
+      expect(screen.queryByText(BANNER)).toBeNull();
+    });
+
+    it("l'erreur du serveur prime sur le bandeau", async () => {
+      create.mockRejectedValue(new ApiError("conflict", "Aucun joignable dans ces équipes.", 409, "POLL_EMPTY_AUDIENCE"));
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.press(send());
+      await screen.findByText("Aucun joignable dans ces équipes.");
+      await fireEvent.changeText(screen.getByLabelText("Question"), "");
+      await fireEvent.press(send());
+      expect(screen.getByText("Aucun joignable dans ces équipes.")).toBeTruthy();
+      expect(screen.queryByText(BANNER)).toBeNull();
+    });
+
     it("appui sans équipe cochée : l'erreur d'équipe s'affiche aussi", async () => {
       await renderWithClient(<NewTeamPollScreen />);
       await fill();
