@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText, Banner, Button, SectionHeader, SegmentedControl, TextField } from "@/components/ui";
 import { colors, radius, spacing, TOUCH_TARGET } from "@/design";
@@ -21,12 +22,20 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
   const { create, pending, error } = useCreateTeamPoll((poll) =>
     router.replace(teamPollsHref(club.clubSlug, teamId, `/${poll.id}?sent=1&targeted=${poll.targeted ?? 0}&reachable=${poll.reachable ?? 0}`)),
   );
-  // Une erreur s'affiche sous son champ dès qu'on y a touché ; les autres vont dans la liste sous le bouton.
+  // Rien en rouge à l'ouverture : une erreur apparaît sous son champ dès qu'on y a touché, ou toutes à l'appui sur « Envoyer ».
   const [touched, setTouched] = useState<ReadonlySet<DraftField>>(new Set());
+  const [submitted, setSubmitted] = useState(false);
   const touch = (field: DraftField) => setTouched((t) => new Set(t).add(field));
   const issues = draftIssues(draft);
-  const under = (field: DraftField) => (touched.has(field) ? issues.filter((i) => i.field === field).map((i) => i.message) : []);
-  const unplaced = issues.filter((i) => !touched.has(i.field));
+  const under = (field: DraftField) => (submitted || touched.has(field) ? issues.filter((i) => i.field === field).map((i) => i.message) : []);
+  const submit = () => {
+    if (issues.length > 0) {
+      setSubmitted(true);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+      return;
+    }
+    create(toCreateBody(draft, people, new Date()));
+  };
   const patch = (p: Partial<TeamPollDraft>) => setDraft((d) => ({ ...d, ...p }));
   const setOption = (i: number, label: string) => (touch("options"), patch({ options: draft.options.map((o, j) => (j === i ? label : o)) }));
   const toggleTeam = (id: string) => (touch("teams"), patch({ teamIds: draft.teamIds.includes(id) ? draft.teamIds.filter((t) => t !== id) : [...draft.teamIds, id] }));
@@ -112,8 +121,7 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
         <View style={styles.field}>
           {/* Erreur du serveur : juste au-dessus du bouton. */}
           {error ? <Banner tone="danger" message={error} /> : null}
-          <Button label="Envoyer le sondage" loading={pending} disabled={issues.length > 0} onPress={() => create(toCreateBody(draft, people, new Date()))} />
-          <FieldErrors messages={unplaced.map((i) => i.message)} />
+          <Button label="Envoyer le sondage" loading={pending} onPress={submit} />
         </View>
     </View>
   );

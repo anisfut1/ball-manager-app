@@ -1,4 +1,5 @@
 import { StyleSheet } from "react-native";
+import * as Haptics from "expo-haptics";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import NewTeamPollScreen from "@/app/(app)/c/[clubSlug]/equipes/[teamId]/sondages/nouveau";
@@ -41,10 +42,8 @@ async function fill() {
 }
 
 describe("création d'un sondage d'équipe", () => {
-  it("bouton désactivé tant que le brouillon est invalide", async () => {
+  it("le bouton reste actif, même sur un formulaire vierge", async () => {
     await renderWithClient(<NewTeamPollScreen />);
-    expect(send().props.accessibilityState.disabled).toBe(true);
-    await fill();
     expect(send().props.accessibilityState.disabled).toBeFalsy();
   });
 
@@ -135,7 +134,8 @@ describe("création d'un sondage d'équipe", () => {
       await fireEvent.changeText(screen.getByLabelText("Choix 2"), " samedi ");
       const message = screen.getByText("Deux choix sont identiques.");
       expect(colorOf(message)).toBe(colors.danger);
-      expect(send().props.accessibilityState.disabled).toBe(true);
+      await fireEvent.press(send());
+      expect(create).not.toHaveBeenCalled();
     });
 
     it("question trop longue : sous le champ, en rouge", async () => {
@@ -145,10 +145,49 @@ describe("création d'un sondage d'équipe", () => {
       expect(colorOf(screen.getByText("La question fait 200 caractères au plus."))).toBe(colors.danger);
     });
 
-    it("formulaire intact : les erreurs qui bloquent sont déjà listées en rouge sous le bouton", async () => {
+    const dangerTexts = () => screen.queryAllByText(/./).filter((t) => colorOf(t) === colors.danger);
+
+    it("formulaire vierge : aucun texte en couleur danger", async () => {
       await renderWithClient(<NewTeamPollScreen />);
+      expect(dangerTexts()).toHaveLength(0);
+      expect(screen.queryByText("Écris la question.")).toBeNull();
+    });
+
+    it("champ touché : son erreur apparaît, pas celle des autres champs", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fireEvent.changeText(screen.getByLabelText("Question"), "   ");
+      expect(colorOf(screen.getByText("Écris la question."))).toBe(colors.danger);
+      expect(screen.queryByText("Un choix est vide.")).toBeNull();
+    });
+
+    it("appui avec des erreurs : toutes s'affichent en rouge, aucune requête, haptique d'erreur", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fireEvent.press(send());
       expect(colorOf(screen.getByText("Écris la question."))).toBe(colors.danger);
       expect(colorOf(screen.getByText("Un choix est vide."))).toBe(colors.danger);
+      expect(dangerTexts().length).toBeGreaterThanOrEqual(2); // la requête de test détecte bien le rouge
+      expect(create).not.toHaveBeenCalled();
+      expect(Haptics.notificationAsync).toHaveBeenCalledWith("error");
+    });
+
+    it("appui sans équipe cochée : l'erreur d'équipe s'affiche aussi", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.press(screen.getByRole("checkbox", { name: "U15F" }));
+      await fireEvent.press(send());
+      expect(colorOf(screen.getByText("Choisis au moins une équipe."))).toBe(colors.danger);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("formulaire valide : l'envoi est inchangé, sans erreur ni haptique d'erreur", async () => {
+      create.mockResolvedValue(created);
+      jest.mocked(Haptics.notificationAsync).mockClear();
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      expect(dangerTexts()).toHaveLength(0);
+      await fireEvent.press(send());
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      expect(Haptics.notificationAsync).not.toHaveBeenCalledWith("error");
     });
 
     it("une erreur de champ n'est pas dupliquée dans la liste", async () => {
