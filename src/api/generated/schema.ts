@@ -17291,7 +17291,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Sondage d'équipe créé ET envoyé (destinataires figés : joueurs des équipes, hors coachs de l'équipe) */
+                /** @description Sondage d'équipe créé ET envoyé (destinataires figés : licenciés des équipes, coachs compris, et licenciés qui coachent une de ces équipes ; le créateur répond mais n'est jamais notifié) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -19697,6 +19697,7 @@ export interface components {
         ClubPollAction: {
             /** @enum {string} */
             type: "CLUB_POLL";
+            open: boolean;
             poll: components["schemas"]["PollPublicDto"];
             people: components["schemas"]["PollPublicPerson"][];
         };

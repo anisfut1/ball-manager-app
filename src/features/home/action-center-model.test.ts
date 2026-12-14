@@ -52,6 +52,7 @@ describe("sondage du club", () => {
   const person = (firstName: string, answered: boolean) => ({ licencieId: firstName.toLowerCase(), firstName, currentResponse: answered ? response : null, reminded: false });
   const poll = (people: ClubPollAction["people"], closesAt = "2026-10-20T10:00:00Z"): ClubPollAction => ({
     type: "CLUB_POLL",
+    open: true,
     poll: { id: "p1", scope: "club", question: "Tournoi ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt, teamName: null },
     people,
   });

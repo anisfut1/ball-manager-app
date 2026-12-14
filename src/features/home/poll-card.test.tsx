@@ -16,7 +16,7 @@ const lina: Person = { licencieId: "lina", firstName: "Lina", currentResponse: n
 const adam: Person = { licencieId: "adam", firstName: "Adam", currentResponse: response, reminded: false };
 
 function action(poll: Partial<ClubPollAction["poll"]>, people: Person[]): ClubPollAction {
-  return { type: "CLUB_POLL", poll: { id: "p1", scope: "club", question: "Qui vient au tournoi de Noël ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt: "2099-12-20T18:00:00Z", teamName: null, ...poll }, people };
+  return { type: "CLUB_POLL", open: true, poll: { id: "p1", scope: "club", question: "Qui vient au tournoi de Noël ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt: "2099-12-20T18:00:00Z", teamName: null, ...poll }, people };
 }
 const renderCard = (a: ClubPollAction) => render(<ActionItem action={a} answer={jest.fn()} disabled={false} />);
 
