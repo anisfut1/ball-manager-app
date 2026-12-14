@@ -1,0 +1,129 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { AppText, Banner, Button, SectionHeader, SegmentedControl, TextField } from "@/components/ui";
+import { colors, radius, spacing, TOUCH_TARGET } from "@/design";
+import { useActiveClub } from "@/auth/SessionProvider";
+import { CLOSE_PRESETS, initialDraft, OPTION_MAX, OPTIONS_LIMIT, OPTIONS_MIN, QUESTION_MAX, toCreateBody, validateDraft, type AnswerType, type TeamPollDraft } from "./team-poll-model";
+import { teamPollsHref } from "./TeamPollsSection";
+import { useCreateTeamPoll } from "./useTeamPolls";
+
+/**
+ * Création d'un sondage d'équipe : on le crée ET on l'envoie en un geste.
+ * `teams` = équipes que le coach peut viser (l'équipe courante en premier,
+ * cochée d'office). Le back juge (`NOT_TEAM_COACH`).
+ */
+export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonly { id: string; name: string }[] }) {
+  const club = useActiveClub();
+  const [draft, setDraft] = useState<TeamPollDraft>(() => initialDraft(teamId));
+  const people = club.people.map((p) => p.licencieId);
+  const { create, pending, error } = useCreateTeamPoll((poll) =>
+    router.replace(teamPollsHref(club.clubSlug, teamId, `/${poll.id}?sent=1&targeted=${poll.targeted ?? 0}&reachable=${poll.reachable ?? 0}`)),
+  );
+  const problems = validateDraft(draft);
+  const patch = (p: Partial<TeamPollDraft>) => setDraft((d) => ({ ...d, ...p }));
+  const setOption = (i: number, label: string) => patch({ options: draft.options.map((o, j) => (j === i ? label : o)) });
+  const toggleTeam = (id: string) => patch({ teamIds: draft.teamIds.includes(id) ? draft.teamIds.filter((t) => t !== id) : [...draft.teamIds, id] });
+
+  return (
+    <View style={styles.form}>
+        <View style={styles.field}>
+          <TextField label="Question" value={draft.question} onChangeText={(question) => patch({ question })} maxLength={QUESTION_MAX + 1} multiline editable={!pending} style={styles.multiline} textAlignVertical="top" />
+          <AppText variant="meta" tone={draft.question.trim().length > QUESTION_MAX ? "danger" : "subtle"} style={styles.counter}>{`${draft.question.length}/${QUESTION_MAX}`}</AppText>
+        </View>
+
+        <View style={styles.field}>
+          <AppText variant="meta" tone="muted" style={styles.label}>
+            Type de réponse
+          </AppText>
+          <SegmentedControl<AnswerType>
+            value={draft.answerType}
+            onChange={(answerType) => patch({ answerType })}
+            options={[
+              { value: "single", label: "Un choix" },
+              { value: "multiple", label: "Plusieurs" },
+              { value: "text", label: "Texte libre" },
+            ]}
+          />
+        </View>
+
+        {draft.answerType !== "text" ? (
+          <View style={styles.field}>
+            <SectionHeader title="Choix" />
+            {draft.options.map((o, i) => (
+              <View key={i} style={styles.optionRow}>
+                <View style={styles.flex}>
+                  <TextField label={`Choix ${i + 1}`} value={o} onChangeText={(t) => setOption(i, t)} maxLength={OPTION_MAX + 1} editable={!pending} />
+                </View>
+                {draft.options.length > OPTIONS_MIN ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Retirer le choix ${i + 1}`} onPress={() => patch({ options: draft.options.filter((_, j) => j !== i) })} hitSlop={spacing.sm} style={styles.remove}>
+                    <Ionicons name="close-circle-outline" size={22} color={colors.subtle} />
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
+            {draft.options.length < OPTIONS_LIMIT ? <Button label="Ajouter un choix" variant="secondary" onPress={() => patch({ options: [...draft.options, ""] })} /> : null}
+          </View>
+        ) : null}
+
+        <View style={styles.field}>
+          <SectionHeader title="Équipes" />
+          {teams.map((t) => {
+            const checked = draft.teamIds.includes(t.id);
+            return (
+              <Pressable key={t.id} accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={t.name} onPress={() => toggleTeam(t.id)} style={styles.teamRow}>
+                <Ionicons name={checked ? "checkbox" : "square-outline"} size={22} color={checked ? colors.info : colors.subtle} />
+                <AppText variant="body" style={styles.flex}>
+                  {t.name}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.field}>
+          <AppText variant="meta" tone="muted" style={styles.label}>
+            Clôture dans
+          </AppText>
+          <SegmentedControl value={draft.preset} onChange={(preset) => patch({ preset })} options={CLOSE_PRESETS.map((p) => ({ value: p.value, label: p.label }))} />
+        </View>
+
+        <View style={styles.switchRow}>
+          <AppText variant="body" style={styles.flex}>
+            Les joueurs voient les résultats
+          </AppText>
+          <Switch value={draft.playersSeeResults} onValueChange={(playersSeeResults) => patch({ playersSeeResults })} accessibilityLabel="Les joueurs voient les résultats" disabled={pending} />
+        </View>
+        <View style={styles.switchRow}>
+          <AppText variant="body" style={styles.flex}>
+            Relance automatique 48 h avant la fin
+          </AppText>
+          <Switch value={draft.autoRemind} onValueChange={(autoRemind) => patch({ autoRemind })} accessibilityLabel="Relance automatique 48 h avant la fin" disabled={pending} />
+        </View>
+
+        <View style={styles.field}>
+          <Button label="Envoyer le sondage" loading={pending} disabled={problems.length > 0} onPress={() => create(toCreateBody(draft, people, new Date()))} />
+          {problems.length > 0 ? (
+            <AppText variant="meta" tone="subtle">
+              {problems[0]}
+            </AppText>
+          ) : null}
+          {error ? <Banner tone="danger" message={error} /> : null}
+        </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  form: { gap: spacing.lg },
+  field: { gap: spacing.sm },
+  label: { fontWeight: "600" },
+  multiline: { minHeight: 96 },
+  counter: { textAlign: "right" },
+  optionRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
+  remove: { minHeight: TOUCH_TARGET, justifyContent: "center" },
+  flex: { flex: 1 },
+  teamRow: { minHeight: TOUCH_TARGET, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised },
+  switchRow: { minHeight: TOUCH_TARGET, flexDirection: "row", alignItems: "center", gap: spacing.md },
+});

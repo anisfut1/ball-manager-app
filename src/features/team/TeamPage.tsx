@@ -16,6 +16,7 @@ import { resolveVenueLinkLabel } from "@/features/directions/resolve-venue-link-
 import { WeekPlanning } from "@/features/planning/WeekPlanning";
 import { attendanceLabel, convocationSummary, locationLabel, relativeDay, shortDateTime, timeOf } from "@/features/team-life/web-labels";
 import { useRoles } from "@/features/roles/useRoles";
+import { TeamPollsSection } from "@/features/team-polls/TeamPollsSection";
 import { useTeamOverview } from "./useTeamOverview";
 
 export type TeamTab = "apercu" | "planning" | "effectif";
@@ -184,6 +185,8 @@ function OverviewTab({ team, teamId, onRoster }: { team: TeamOverviewDto; teamId
         )}
         <LinkText label="Voir l'effectif" onPress={onRoster} />
       </Card>
+
+      {team.canManage ? <TeamPollsSection teamId={teamId} /> : null}
     </View>
   );
 }
