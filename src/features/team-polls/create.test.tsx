@@ -1,8 +1,11 @@
+import { StyleSheet } from "react-native";
+import * as Haptics from "expo-haptics";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import NewTeamPollScreen from "@/app/(app)/c/[clubSlug]/equipes/[teamId]/sondages/nouveau";
 import { teamPollsApi, type TeamPollDto } from "@/api/endpoints/teamPolls";
 import { ApiError } from "@/api/errors";
+import { colors } from "@/design";
 import { renderWithClient } from "./test-utils";
 
 jest.mock("@expo/vector-icons", () => jest.requireActual("./test-utils").iconMock());
@@ -39,10 +42,8 @@ async function fill() {
 }
 
 describe("création d'un sondage d'équipe", () => {
-  it("bouton désactivé tant que le brouillon est invalide", async () => {
+  it("le bouton reste actif, même sur un formulaire vierge", async () => {
     await renderWithClient(<NewTeamPollScreen />);
-    expect(send().props.accessibilityState.disabled).toBe(true);
-    await fill();
     expect(send().props.accessibilityState.disabled).toBeFalsy();
   });
 
@@ -122,5 +123,123 @@ describe("création d'un sondage d'équipe", () => {
       await fireEvent.press(send());
     });
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/c/club-demo/equipes/t1/sondages/p9?sent=1&targeted=12&reachable=10"));
+  });
+
+  describe("erreurs en rouge", () => {
+    const colorOf = (el: { props: { style?: unknown } }) => (StyleSheet.flatten(el.props.style as object) as { color?: string } | undefined)?.color;
+
+    it("un choix en double : message sous les choix, couleur danger", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.changeText(screen.getByLabelText("Choix 2"), " samedi ");
+      const message = screen.getByText("Deux choix sont identiques.");
+      expect(colorOf(message)).toBe(colors.danger);
+      await fireEvent.press(send());
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("question trop longue : sous le champ, en rouge", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.changeText(screen.getByLabelText("Question"), "a".repeat(201));
+      expect(colorOf(screen.getByText("La question fait 200 caractères au plus."))).toBe(colors.danger);
+    });
+
+    const dangerTexts = () => screen.queryAllByText(/./).filter((t) => colorOf(t) === colors.danger);
+
+    it("formulaire vierge : aucun texte en couleur danger", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      expect(dangerTexts()).toHaveLength(0);
+      expect(screen.queryByText("Écris la question.")).toBeNull();
+    });
+
+    it("champ touché : son erreur apparaît, pas celle des autres champs", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fireEvent.changeText(screen.getByLabelText("Question"), "   ");
+      expect(colorOf(screen.getByText("Écris la question."))).toBe(colors.danger);
+      expect(screen.queryByText("Un choix est vide.")).toBeNull();
+    });
+
+    it("appui avec des erreurs : toutes s'affichent en rouge, aucune requête, haptique d'erreur", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fireEvent.press(send());
+      expect(colorOf(screen.getByText("Écris la question."))).toBe(colors.danger);
+      expect(colorOf(screen.getByText("Un choix est vide."))).toBe(colors.danger);
+      expect(dangerTexts().length).toBeGreaterThanOrEqual(2); // la requête de test détecte bien le rouge
+      expect(create).not.toHaveBeenCalled();
+      expect(Haptics.notificationAsync).toHaveBeenCalledWith("error");
+    });
+
+    const BANNER = "Corrige les champs en rouge avant d'envoyer.";
+
+    it("bandeau : absent à l'ouverture, visible après un appui avec erreurs, disparu une fois corrigé", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      expect(screen.queryByText(BANNER)).toBeNull();
+      await fireEvent.press(send());
+      expect(colorOf(screen.getByText(BANNER))).toBe(colors.danger);
+      const tree = JSON.stringify(screen.toJSON());
+      expect(tree.indexOf(BANNER)).toBeLessThan(tree.indexOf("Envoyer le sondage"));
+      await fill();
+      expect(screen.queryByText(BANNER)).toBeNull();
+    });
+
+    it("bandeau : jamais pour un formulaire valide", async () => {
+      create.mockResolvedValue(created);
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.press(send());
+      expect(screen.queryByText(BANNER)).toBeNull();
+    });
+
+    it("l'erreur du serveur prime sur le bandeau", async () => {
+      create.mockRejectedValue(new ApiError("conflict", "Aucun joignable dans ces équipes.", 409, "POLL_EMPTY_AUDIENCE"));
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.press(send());
+      await screen.findByText("Aucun joignable dans ces équipes.");
+      await fireEvent.changeText(screen.getByLabelText("Question"), "");
+      await fireEvent.press(send());
+      expect(screen.getByText("Aucun joignable dans ces équipes.")).toBeTruthy();
+      expect(screen.queryByText(BANNER)).toBeNull();
+    });
+
+    it("appui sans équipe cochée : l'erreur d'équipe s'affiche aussi", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.press(screen.getByRole("checkbox", { name: "U15F" }));
+      await fireEvent.press(send());
+      expect(colorOf(screen.getByText("Choisis au moins une équipe."))).toBe(colors.danger);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("formulaire valide : l'envoi est inchangé, sans erreur ni haptique d'erreur", async () => {
+      create.mockResolvedValue(created);
+      jest.mocked(Haptics.notificationAsync).mockClear();
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      expect(dangerTexts()).toHaveLength(0);
+      await fireEvent.press(send());
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      expect(Haptics.notificationAsync).not.toHaveBeenCalledWith("error");
+    });
+
+    it("une erreur de champ n'est pas dupliquée dans la liste", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fireEvent.changeText(screen.getByLabelText("Question"), "a".repeat(201));
+      expect(screen.getAllByText("La question fait 200 caractères au plus.")).toHaveLength(1);
+    });
+
+    it("erreur du serveur : Banner danger juste au-dessus du bouton", async () => {
+      create.mockRejectedValue(new ApiError("conflict", "Aucun joignable dans ces équipes.", 409, "POLL_EMPTY_AUDIENCE"));
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.press(send());
+      // Banner « danger » : texte et fond rouges (tokens), rôle « alert ».
+      const message = await screen.findByText("Aucun joignable dans ces équipes.");
+      expect(colorOf(message)).toBe(colors.danger);
+      expect(JSON.stringify(screen.toJSON())).toContain('"accessibilityRole":"alert"');
+      const tree = JSON.stringify(screen.toJSON());
+      expect(tree.indexOf("Aucun joignable dans ces équipes.")).toBeLessThan(tree.indexOf("Envoyer le sondage"));
+    });
   });
 });

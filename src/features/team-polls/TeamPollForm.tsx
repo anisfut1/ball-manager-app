@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText, Banner, Button, SectionHeader, SegmentedControl, TextField } from "@/components/ui";
 import { colors, radius, spacing, TOUCH_TARGET } from "@/design";
 import { useActiveClub } from "@/auth/SessionProvider";
-import { CLOSE_PRESETS, initialDraft, OPTION_MAX, OPTIONS_LIMIT, OPTIONS_MIN, QUESTION_MAX, toCreateBody, validateDraft, type AnswerType, type TeamPollDraft } from "./team-poll-model";
+import { CLOSE_PRESETS, draftIssues, initialDraft, OPTION_MAX, OPTIONS_LIMIT, OPTIONS_MIN, QUESTION_MAX, toCreateBody, type AnswerType, type DraftField, type TeamPollDraft } from "./team-poll-model";
 import { teamPollsHref } from "./TeamPollsSection";
 import { useCreateTeamPoll } from "./useTeamPolls";
 
@@ -21,15 +22,28 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
   const { create, pending, error } = useCreateTeamPoll((poll) =>
     router.replace(teamPollsHref(club.clubSlug, teamId, `/${poll.id}?sent=1&targeted=${poll.targeted ?? 0}&reachable=${poll.reachable ?? 0}`)),
   );
-  const problems = validateDraft(draft);
+  // Rien en rouge à l'ouverture : une erreur apparaît sous son champ dès qu'on y a touché, ou toutes à l'appui sur « Envoyer ».
+  const [touched, setTouched] = useState<ReadonlySet<DraftField>>(new Set());
+  const [submitted, setSubmitted] = useState(false);
+  const touch = (field: DraftField) => setTouched((t) => new Set(t).add(field));
+  const issues = draftIssues(draft);
+  const under = (field: DraftField) => (submitted || touched.has(field) ? issues.filter((i) => i.field === field).map((i) => i.message) : []);
+  const submit = () => {
+    if (issues.length > 0) {
+      setSubmitted(true);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+      return;
+    }
+    create(toCreateBody(draft, people, new Date()));
+  };
   const patch = (p: Partial<TeamPollDraft>) => setDraft((d) => ({ ...d, ...p }));
-  const setOption = (i: number, label: string) => patch({ options: draft.options.map((o, j) => (j === i ? label : o)) });
-  const toggleTeam = (id: string) => patch({ teamIds: draft.teamIds.includes(id) ? draft.teamIds.filter((t) => t !== id) : [...draft.teamIds, id] });
+  const setOption = (i: number, label: string) => (touch("options"), patch({ options: draft.options.map((o, j) => (j === i ? label : o)) }));
+  const toggleTeam = (id: string) => (touch("teams"), patch({ teamIds: draft.teamIds.includes(id) ? draft.teamIds.filter((t) => t !== id) : [...draft.teamIds, id] }));
 
   return (
     <View style={styles.form}>
         <View style={styles.field}>
-          <TextField label="Question" value={draft.question} onChangeText={(question) => patch({ question })} maxLength={QUESTION_MAX + 1} multiline editable={!pending} style={styles.multiline} textAlignVertical="top" />
+          <TextField label="Question" value={draft.question} onChangeText={(question) => (touch("question"), patch({ question }))} error={under("question")[0] ?? null} maxLength={QUESTION_MAX + 1} multiline editable={!pending} style={styles.multiline} textAlignVertical="top" />
           <AppText variant="meta" tone={draft.question.trim().length > QUESTION_MAX ? "danger" : "subtle"} style={styles.counter}>{`${draft.question.length}/${QUESTION_MAX}`}</AppText>
         </View>
 
@@ -57,13 +71,14 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
                   <TextField label={`Choix ${i + 1}`} value={o} onChangeText={(t) => setOption(i, t)} maxLength={OPTION_MAX + 1} editable={!pending} />
                 </View>
                 {draft.options.length > OPTIONS_MIN ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Retirer le choix ${i + 1}`} onPress={() => patch({ options: draft.options.filter((_, j) => j !== i) })} hitSlop={spacing.sm} style={styles.remove}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Retirer le choix ${i + 1}`} onPress={() => (touch("options"), patch({ options: draft.options.filter((_, j) => j !== i) }))} hitSlop={spacing.sm} style={styles.remove}>
                     <Ionicons name="close-circle-outline" size={22} color={colors.subtle} />
                   </Pressable>
                 ) : null}
               </View>
             ))}
-            {draft.options.length < OPTIONS_LIMIT ? <Button label="Ajouter un choix" variant="secondary" onPress={() => patch({ options: [...draft.options, ""] })} /> : null}
+            {draft.options.length < OPTIONS_LIMIT ? <Button label="Ajouter un choix" variant="secondary" onPress={() => (touch("options"), patch({ options: [...draft.options, ""] }))} /> : null}
+            <FieldErrors messages={under("options")} />
           </View>
         ) : null}
 
@@ -80,6 +95,7 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
               </Pressable>
             );
           })}
+          <FieldErrors messages={under("teams")} />
         </View>
 
         <View style={styles.field}>
@@ -103,15 +119,24 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
         </View>
 
         <View style={styles.field}>
-          <Button label="Envoyer le sondage" loading={pending} disabled={problems.length > 0} onPress={() => create(toCreateBody(draft, people, new Date()))} />
-          {problems.length > 0 ? (
-            <AppText variant="meta" tone="subtle">
-              {problems[0]}
-            </AppText>
-          ) : null}
-          {error ? <Banner tone="danger" message={error} /> : null}
+          {/* Erreur du serveur : juste au-dessus du bouton. */}
+          {error ? <Banner tone="danger" message={error} /> : submitted && issues.length > 0 ? <Banner tone="danger" message="Corrige les champs en rouge avant d'envoyer." /> : null}
+          <Button label="Envoyer le sondage" loading={pending} onPress={submit} />
         </View>
     </View>
+  );
+}
+
+/** Erreurs de validation locales : en rouge (`colors.danger`), même variante de texte qu'avant. */
+function FieldErrors({ messages }: { messages: string[] }) {
+  return (
+    <>
+      {messages.map((m) => (
+        <AppText key={m} variant="meta" tone="danger">
+          {m}
+        </AppText>
+      ))}
+    </>
   );
 }
 

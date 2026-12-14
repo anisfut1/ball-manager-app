@@ -1,6 +1,6 @@
 import type { ClubPollAction } from "@/api/endpoints/polls";
 import type { ActionCenterAction, ActionCenterDto, TrainingOccurrenceDto } from "@/api/endpoints/teamLife";
-import { actionKey, applyAnswer, isPending, personLabel, pollPeopleLabel, sortActions } from "./action-center-model";
+import { actionKey, applyAnswer, isPending, isPollClosed, personLabel, pollPeopleLabel, sortActions } from "./action-center-model";
 
 const team = { id: "t-u15f", name: "U15F" };
 const training = (id: string): TrainingOccurrenceDto => ({ id, seriesId: null, team, startsAt: "2026-10-16T17:00:00Z", endsAt: "2026-10-16T18:30:00Z", location: { clubVenueId: null, label: "Gymnase" } as TrainingOccurrenceDto["location"], status: "scheduled", cancelReason: null, isModified: false, counts: null, canManage: false, attendance: null });
@@ -52,6 +52,7 @@ describe("sondage du club", () => {
   const person = (firstName: string, answered: boolean) => ({ licencieId: firstName.toLowerCase(), firstName, currentResponse: answered ? response : null, reminded: false });
   const poll = (people: ClubPollAction["people"], closesAt = "2026-10-20T10:00:00Z"): ClubPollAction => ({
     type: "CLUB_POLL",
+    open: true,
     poll: { id: "p1", scope: "club", question: "Tournoi ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt, teamName: null },
     people,
   });
@@ -73,6 +74,26 @@ describe("sondage du club", () => {
   it("tri : après un entraînement en attente, avant les maillots", () => {
     const sorted = sortActions([laundry, poll([person("Lina", false)], "2099-01-01T00:00:00Z"), trainingAction, coachSummary]);
     expect(sorted.map((a) => a.type)).toEqual(["TRAINING_RESPONSE", "CLUB_POLL", "LAUNDRY_DUTY", "COACH_TRAINING_SUMMARY"]);
+  });
+
+  it("clos à la main, échéance dans le futur, sans réponse : pas « à faire » (sentinelle a)", () => {
+    const closed = { ...poll([person("Lina", false), person("Adam", false)], "2099-01-01T00:00:00Z"), open: false };
+    expect(isPollClosed(closed)).toBe(true);
+    expect(isPending(closed, NOW)).toBe(false);
+    expect([closed].filter((a) => isPending(a, NOW))).toHaveLength(0);
+  });
+
+  it("ouvert : comportement du lot 7a inchangé", () => {
+    expect(isPollClosed(poll([person("Lina", false)]))).toBe(false);
+    expect(isPending(poll([person("Lina", false)]), NOW)).toBe(true);
+    expect(isPending(poll([person("Lina", false)], "2026-10-15T09:00:00Z"), NOW)).toBe(false);
+  });
+
+  it("tri : un sondage clos passe après une carte maillots et une carte coach", () => {
+    const closed = { ...poll([person("Lina", false)], "2099-01-01T00:00:00Z"), open: false };
+    const coachMatch = { type: "COACH_MATCH", match: { id: "m1" }, stage: "CONVOCATION_SENT", convocationCounts: null, laundryAssigned: true } as unknown as ActionCenterAction;
+    const sorted = sortActions([closed, laundry, coachMatch, coachSummary]);
+    expect(sorted.map((a) => a.type)).toEqual(["LAUNDRY_DUTY", "COACH_MATCH", "COACH_TRAINING_SUMMARY", "CLUB_POLL"]);
   });
 
   it("libellé des personnes : 1, 2 puis 3 prénoms", () => {

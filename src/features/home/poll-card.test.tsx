@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { readFileSync } from "node:fs";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import type { ClubPollAction } from "@/api/endpoints/polls";
 import { ActionItem } from "./ActionCards";
@@ -15,10 +16,12 @@ type Person = ClubPollAction["people"][number];
 const lina: Person = { licencieId: "lina", firstName: "Lina", currentResponse: null, reminded: false };
 const adam: Person = { licencieId: "adam", firstName: "Adam", currentResponse: response, reminded: false };
 
-function action(poll: Partial<ClubPollAction["poll"]>, people: Person[]): ClubPollAction {
-  return { type: "CLUB_POLL", poll: { id: "p1", scope: "club", question: "Qui vient au tournoi de Noël ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt: "2099-12-20T18:00:00Z", teamName: null, ...poll }, people };
+function action(poll: Partial<ClubPollAction["poll"]>, people: Person[], open = true): ClubPollAction {
+  return { type: "CLUB_POLL", open, poll: { id: "p1", scope: "club", question: "Qui vient au tournoi de Noël ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt: "2099-12-20T18:00:00Z", teamName: null, ...poll }, people };
 }
 const renderCard = (a: ClubPollAction) => render(<ActionItem action={a} answer={jest.fn()} disabled={false} />);
+
+beforeEach(() => jest.mocked(router.push).mockClear());
 
 describe("carte de sondage sur l'accueil", () => {
   it.each([
@@ -55,5 +58,54 @@ describe("carte de sondage sur l'accueil", () => {
   it("pas de badge quand la personne relancée a déjà répondu", async () => {
     await renderCard(action({ scope: "team", teamName: "U15F" }, [{ ...adam, reminded: true }]));
     expect(screen.queryByText(/attend ta réponse/)).toBeNull();
+  });
+
+  describe("sondage clos avant sa date de fin", () => {
+    it("badge « Clos » et « Visible jusqu'à … », ni liseré ni badge d'attente, même si `reminded`", async () => {
+      await renderCard(action({}, [{ ...lina, reminded: true }], false));
+      expect(screen.getByText("Clos")).toBeTruthy();
+      expect(screen.getByText(/^Visible jusqu'à /)).toBeTruthy();
+      expect(screen.queryByText(/^Jusqu'à /)).toBeNull();
+      expect(screen.queryByText(/attend ta réponse/)).toBeNull();
+      expect(JSON.stringify(screen.toJSON())).not.toContain("borderLeftWidth");
+    });
+
+    it("ouvert : liseré, « Jusqu'à … », pas de « Clos »", async () => {
+      await renderCard(action({}, [lina]));
+      expect(JSON.stringify(screen.toJSON())).toContain("borderLeftWidth");
+      expect(screen.queryByText("Clos")).toBeNull();
+      expect(screen.getByText(/^Jusqu'à /)).toBeTruthy();
+    });
+
+    it("s'ouvre toujours sur l'écran du sondage, par toute la carte", async () => {
+      await renderCard(action({}, [lina, adam], false));
+      const card = screen.getByRole("button");
+      expect(within(card).getByText("Pour Lina et Adam")).toBeTruthy();
+      fireEvent.press(card);
+      expect(router.push).toHaveBeenCalledWith("/c/club-demo/sondages/p1");
+    });
+
+    it("aucune action de réponse n'est proposée", async () => {
+      await renderCard(action({}, [lina], false));
+      expect(screen.queryByRole("radio")).toBeNull();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+    });
+  });
+
+  it("toute la carte est la zone cliquable : question, « Pour … » et échéance sont dans le bouton", async () => {
+    await renderCard(action({}, [lina, adam]));
+    const card = screen.getAllByRole("button");
+    expect(card).toHaveLength(1);
+    for (const text of ["Qui vient au tournoi de Noël ?", "Pour Lina et Adam", /^Jusqu'à /]) expect(within(card[0]!).getByText(text)).toBeTruthy();
+    fireEvent.press(card[0]!);
+    expect(router.push).toHaveBeenCalledWith("/c/club-demo/sondages/p1");
+  });
+
+  it("sentinelle (b) : seule la carte de sondage reçoit pressArea=\"card\"", () => {
+    const source = readFileSync(`${__dirname}/ActionCards.tsx`, "utf8");
+    expect(source.match(/pressArea="card"/g)).toHaveLength(1);
+    const pollBlock = source.slice(source.indexOf('case "CLUB_POLL"'), source.indexOf('case "LAUNDRY_DUTY"'));
+    expect(pollBlock).toContain('pressArea="card"');
   });
 });

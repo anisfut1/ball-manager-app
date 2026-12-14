@@ -8,6 +8,11 @@ export function pollDeadline(closesAt: string, tz: string, now?: Date): string {
   return `Jusqu'à ${relativeDayTime(closesAt, tz, now).toLowerCase()}`;
 }
 
+/** Sondage clos avant sa date de fin : « Visible jusqu'à demain · 19:00 ». */
+export function pollVisibleUntil(closesAt: string, tz: string, now?: Date): string {
+  return `Visible jusqu'à ${relativeDayTime(closesAt, tz, now).toLowerCase()}`;
+}
+
 /** Surtitre : sondage du club, ou de l'équipe (avec son nom quand on le connaît). */
 export function pollEyebrow(poll: { scope: "club" | "team"; teamName: string | null }): string {
   if (poll.scope === "club") return "Sondage du club";
