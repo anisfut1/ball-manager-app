@@ -25,6 +25,7 @@ export type LaundrySuggestionsDto = Dto<"LaundrySuggestionsDto">;
 export type PublicMeDto = Dto<"PublicMeDto">;
 export type TeamDto = Dto<"TeamDto">;
 export type MatchDetailsDto = Dto<"MatchDetailsDto">;
+export type TrainingRemindResultDto = Dto<"TrainingRemindResultDto">;
 
 const p = (clubSlug: string) => ({ path: { clubSlug } });
 /** Personnes de la session pour l'action center / le planning : `as:<licencieId>`. */
@@ -56,8 +57,9 @@ export const teamLifeApi = {
     call(clubSlug, () => api().GET("/v1/public/clubs/{clubSlug}/team-life/matches/{matchId}", { params: { path: { clubSlug, matchId } }, headers: auth(clubSlug, as) })),
   openAvailability: (clubSlug: string, as: string, matchId: string) =>
     call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-life/matches/{matchId}/availability/open", { params: { path: { clubSlug, matchId } }, headers: auth(clubSlug, as) })),
-  remind: (clubSlug: string, as: string, matchId: string) =>
-    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-life/matches/{matchId}/remind", { params: { path: { clubSlug, matchId } }, headers: auth(clubSlug, as) })),
+  /** Relance explicite du coach ; le message (300 car. au plus) reste dans l'historique, jamais dans la notification. */
+  remind: (clubSlug: string, as: string, matchId: string, message?: string | null) =>
+    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-life/matches/{matchId}/remind", { params: { path: { clubSlug, matchId } }, headers: auth(clubSlug, as), body: { message: message ?? null } })),
   saveDraft: (clubSlug: string, as: string, matchId: string, body: PutConvocationDraftDto) =>
     call(clubSlug, () => api().PUT("/v1/public/clubs/{clubSlug}/team-life/matches/{matchId}/convocation/draft", { params: { path: { clubSlug, matchId } }, headers: auth(clubSlug, as), body })),
   preview: (clubSlug: string, as: string, matchId: string) =>
@@ -93,6 +95,8 @@ export const teamLifeApi = {
     call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-life/trainings/{occurrenceId}/cancel", { params: { path: { clubSlug, occurrenceId } }, headers: auth(clubSlug, as), body: { reason } })),
   restoreTraining: (clubSlug: string, as: string, occurrenceId: string) =>
     call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-life/trainings/{occurrenceId}/restore", { params: { path: { clubSlug, occurrenceId } }, headers: auth(clubSlug, as) })),
+  remindTraining: (clubSlug: string, as: string, occurrenceId: string, message?: string | null) =>
+    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-life/trainings/{occurrenceId}/remind", { params: { path: { clubSlug, occurrenceId } }, headers: auth(clubSlug, as), body: { message: message ?? null } })),
   markAttendance: (clubSlug: string, as: string, occurrenceId: string, licencieId: string, status: TrainingAttendanceValue) =>
     call(clubSlug, () => api().PUT("/v1/public/clubs/{clubSlug}/team-life/trainings/{occurrenceId}/attendance/{licencieId}", { params: { path: { clubSlug, occurrenceId, licencieId } }, headers: auth(clubSlug, as), body: { status } })),
 
