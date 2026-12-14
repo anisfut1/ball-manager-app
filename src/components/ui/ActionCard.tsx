@@ -9,7 +9,7 @@ import { Card } from "./Card";
  * Carte de l'Action Center : « LINA · U15F » / titre / détails / réponse.
  * Le liseré d'accent signale ce qui attend une réponse.
  */
-export function ActionCard({ eyebrow, title, children, pending = false, footer, onPress, titleLines }: { eyebrow: string; title: string; titleLines?: number; children?: ReactNode; pending?: boolean; footer?: ReactNode; onPress?: () => void }) {
+export function ActionCard({ eyebrow, title, children, pending = false, footer, onPress, titleLines, pressArea = "head" }: { eyebrow: string; title: string; titleLines?: number; children?: ReactNode; pending?: boolean; footer?: ReactNode; onPress?: () => void; /** `head` (défaut) : seul l'en-tête s'ouvre, la carte porte ses propres boutons. `card` : toute la carte s'ouvre. */ pressArea?: "head" | "card" }) {
   const accent = useClubAccent();
   const head = (
     <>
@@ -21,8 +21,20 @@ export function ActionCard({ eyebrow, title, children, pending = false, footer, 
       </AppText>
     </>
   );
+  const edge = pending && { borderLeftWidth: 3, borderLeftColor: accent.accent };
+  if (onPress && pressArea === "card") {
+    return (
+      <Pressable accessibilityRole="button" accessibilityHint="Ouvre le détail" onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
+        <Card style={[edge]}>
+          <View style={styles.head}>{head}</View>
+          {children}
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
+        </Card>
+      </Pressable>
+    );
+  }
   return (
-    <Card style={[pending && { borderLeftWidth: 3, borderLeftColor: accent.accent }]}>
+    <Card style={[edge]}>
       {onPress ? (
         <Pressable accessibilityRole="button" accessibilityHint="Ouvre le détail" onPress={onPress} style={({ pressed }) => [styles.head, pressed && styles.pressed]}>
           {head}

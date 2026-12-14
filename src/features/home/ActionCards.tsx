@@ -76,7 +76,7 @@ export function ActionItem({ action, answer, disabled }: { action: ActionCenterA
       // Clos : lecture seule, rien à faire — ni liseré, ni « attend ta réponse ».
       const reminded = !closed && action.people.some((p) => p.reminded && p.currentResponse === null);
       return (
-        <ActionCard eyebrow={pollEyebrow(poll)} title={poll.question} titleLines={2} pending={isPending(action)} onPress={() => router.push(`/c/${club.clubSlug}/sondages/${poll.id}`)}>
+        <ActionCard eyebrow={pollEyebrow(poll)} title={poll.question} titleLines={2} pressArea="card" pending={isPending(action)} onPress={() => router.push(`/c/${club.clubSlug}/sondages/${poll.id}`)}>
           {action.people.length > 1 ? <Line icon="people-outline" text={`Pour ${pollPeopleLabel(action.people)}`} /> : null}
           {closed ? <Badge label="Clos" /> : null}
           <Line icon="time-outline" text={closed ? pollVisibleUntil(poll.closesAt, tz) : pollDeadline(poll.closesAt, tz)} />
