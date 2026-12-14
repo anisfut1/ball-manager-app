@@ -44,6 +44,11 @@ export function applyAnswer(dto: ActionCenterDto, answer: OptimisticAnswer): Act
   };
 }
 
+/** Sondage clos à la main avant sa date de fin : il reste visible (lecture seule), sans rien à faire. */
+export function isPollClosed(action: ActionCenterAction): boolean {
+  return action.type === "CLUB_POLL" && !action.open;
+}
+
 /** Une action attend-elle encore une réponse ? (liseré « à faire ») */
 export function isPending(action: ActionCenterAction, now: Date = new Date()): boolean {
   switch (action.type) {
@@ -53,7 +58,7 @@ export function isPending(action: ActionCenterAction, now: Date = new Date()): b
     case "CONVOCATION_RESPONSE":
       return action.currentResponse === "PENDING" && !action.matchClosed;
     case "CLUB_POLL":
-      return new Date(action.poll.closesAt).getTime() > now.getTime() && action.people.some((p) => p.currentResponse === null);
+      return action.open && new Date(action.poll.closesAt).getTime() > now.getTime() && action.people.some((p) => p.currentResponse === null);
     case "LAUNDRY_DUTY":
       return action.seenAt === null;
     case "COACH_MATCH":
@@ -67,7 +72,8 @@ export function isPending(action: ActionCenterAction, now: Date = new Date()): b
 const WEIGHT: Record<ActionCenterAction["type"], number> = { CONVOCATION_RESPONSE: 0, MATCH_AVAILABILITY: 1, TRAINING_RESPONSE: 2, CLUB_POLL: 3, LAUNDRY_DUTY: 4, COACH_MATCH: 5, COACH_TRAINING_SUMMARY: 6 };
 
 export function sortActions(actions: readonly ActionCenterAction[]): ActionCenterAction[] {
-  return [...actions].sort((a, b) => Number(isPending(b)) - Number(isPending(a)) || WEIGHT[a.type] - WEIGHT[b.type]);
+  // Un sondage clos passe après toutes les autres actions.
+  return [...actions].sort((a, b) => Number(isPollClosed(a)) - Number(isPollClosed(b)) || Number(isPending(b)) - Number(isPending(a)) || WEIGHT[a.type] - WEIGHT[b.type]);
 }
 
 /** « LINA · U15F » : à qui s'adresse l'action (plusieurs enfants sur l'appareil). */
