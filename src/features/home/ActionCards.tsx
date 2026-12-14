@@ -115,7 +115,7 @@ function CoachMatchCard({ action }: { action: Extract<ActionCenterAction, { type
   const m = action.match;
   const as = action.coachLicencieId;
   const open = useMutation({
-    mutationFn: () => (action.stage === "ASK_AVAILABILITY" ? teamLifeApi.openAvailability(club.clubSlug, as, m.id) : teamLifeApi.remind(club.clubSlug, as, m.id)),
+    mutationFn: () => teamLifeApi.openAvailability(club.clubSlug, as, m.id),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.actionCenterAll(club.clubSlug) }),
   });
   const a = action.availabilityCounts;
@@ -133,7 +133,7 @@ function CoachMatchCard({ action }: { action: Extract<ActionCenterAction, { type
       ) : (
         <>
           <AppText variant="callout">{c ? `Convocation envoyée · ${c.confirmed} confirmé·e·s · ${c.declined} refus · ${c.pending} en attente` : "Convocation envoyée"}</AppText>
-          {c && c.pending > 0 ? <Button label="Relancer les sans réponse" variant="secondary" loading={open.isPending} onPress={() => open.mutate()} /> : null}
+          {c && c.pending > 0 ? <Button label="Relancer les sans réponse" variant="secondary" onPress={() => router.push(`/c/${club.clubSlug}/matchs/${m.id}?section=coach`)} /> : null}
         </>
       )}
       {!action.laundryAssigned ? (

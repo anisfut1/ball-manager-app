@@ -1,4 +1,4 @@
-import { teamPollTokens, type CreateTeamPollBody, type TeamPollReminders, type TeamPollResultsDto, type TeamPollSummary } from "@/api/endpoints/teamPolls";
+import { teamPollTokens, type CreateTeamPollBody, type TeamPollSummary } from "@/api/endpoints/teamPolls";
 import { pollDeadline } from "@/features/polls/poll-model";
 import { relativeDay } from "@/lib/dates";
 
@@ -19,7 +19,6 @@ export const OPTION_MAX = 120;
 export const OPTIONS_MIN = 2;
 export const OPTIONS_LIMIT = 20;
 export const TEAMS_LIMIT = 20;
-export const REMIND_MESSAGE_MAX = 300;
 /** Aperçu de la liste d'équipe : au-delà, « Tout voir ». */
 export const TEAM_SECTION_MAX = 3;
 
@@ -88,12 +87,4 @@ export function pollsOfTeam(list: readonly TeamPollSummary[], teamId: string): T
 export function deadlineLabel(poll: Pick<TeamPollSummary, "open" | "closesAt" | "closedAt">, tz: string, now?: Date): string {
   if (poll.open) return pollDeadline(poll.closesAt, tz, now);
   return `Clos ${relativeDay(poll.closedAt ?? poll.closesAt, tz, now).toLowerCase()}`;
-}
-
-export type RemindBlock = "closed" | "nobody" | "limit" | "too_soon";
-
-/** Peut-on relancer ? Sinon, pourquoi (dans cet ordre de priorité). */
-export function remindState(reminders: Pick<TeamPollReminders, "used" | "max" | "nextAllowedAt">, totals: Pick<TeamPollResultsDto["totals"], "noResponse">, open: boolean, now: Date): { canRemind: boolean; reason: RemindBlock | null } {
-  const reason: RemindBlock | null = !open ? "closed" : totals.noResponse <= 0 ? "nobody" : reminders.used >= reminders.max ? "limit" : reminders.nextAllowedAt && new Date(reminders.nextAllowedAt).getTime() > now.getTime() ? "too_soon" : null;
-  return { canRemind: reason === null, reason };
 }

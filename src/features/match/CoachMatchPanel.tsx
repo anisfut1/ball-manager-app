@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { teamLifeApi, type MatchTeamLifeDto } from "@/api/endpoints/teamLife";
 import { humanMessage } from "@/api/errors";
+import { ReminderPanel } from "@/features/reminders/ReminderPanel";
 import { queryKeys } from "@/api/queryKeys";
 import { useActiveClub } from "@/auth/SessionProvider";
 import { AppText, Avatar, Badge, Banner, Button, Card, ListRow, SectionHeader, type BadgeTone } from "@/components/ui";
@@ -25,11 +26,20 @@ export function CoachMatchPanel({ data, as, openLaundry = false }: { data: Match
     void queryClient.invalidateQueries({ queryKey: queryKeys.actionCenterAll(club.clubSlug) });
   };
   const open = useMutation({ mutationFn: () => teamLifeApi.openAvailability(club.clubSlug, as, matchId), onSuccess: refresh });
-  const remind = useMutation({ mutationFn: () => teamLifeApi.remind(club.clubSlug, as, matchId), onSuccess: refresh });
+  // Relance explicite (feuille) : le DTO renvoyé remplace celui du cache, l'accueil est rechargé.
+  const remind = useMutation({
+    mutationFn: (message: string | null) => teamLifeApi.remind(club.clubSlug, as, matchId, message),
+    onSuccess: (dto) => {
+      queryClient.setQueriesData<{ as: string; data: MatchTeamLifeDto } | null>({ queryKey: queryKeys.matchTeamLife(club.clubSlug, matchId) }, (old) => (old ? { ...old, data: dto } : old));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.actionCenterAll(club.clubSlug) });
+    },
+  });
+  const submit = (message: string | null) => remind.mutateAsync(message);
+  const people = (n: number) => `${n} personne${n > 1 ? "s" : ""}`;
   const a = data.availability;
   const c = data.convocation;
   const sent = c?.sent ?? null;
-  const error = open.error ?? remind.error;
+  const error = open.error;
 
   return (
     <View style={styles.box}>
@@ -45,7 +55,9 @@ export function CoachMatchPanel({ data, as, openLaundry = false }: { data: Match
             {a.roster.map((r) => (
               <ListRow key={r.licencie.id} title={`${r.licencie.firstName} ${r.licencie.lastName}`} leading={<Avatar firstName={r.licencie.firstName} lastName={r.licencie.lastName} photoUrl={r.licencie.photoUrl} />} trailing={<Badge tone={r.response ? (AVAIL[r.response]?.tone ?? "neutral") : "neutral"} label={r.response ? (AVAIL[r.response]?.label ?? r.response) : "Sans réponse"} />} />
             ))}
-            {!sent && a.counts.noResponse > 0 && !data.matchClosed ? <Button label="Relancer les sans réponse" variant="secondary" loading={remind.isPending} onPress={() => remind.mutate()} /> : null}
+            {!sent && a.counts.noResponse > 0 && !data.matchClosed ? (
+              <ReminderPanel bare status={a.reminders} pendingCount={a.counts.noResponse} closed={data.matchClosed} openLabel="Relancer les sans réponse" closedLabel="Match clos." pendingLabel={`${people(a.counts.noResponse)} ${a.counts.noResponse > 1 ? "n'ont" : "n'a"} pas répondu`} onSubmit={submit} />
+            ) : null}
           </>
         ) : (
           <>
@@ -67,7 +79,9 @@ export function CoachMatchPanel({ data, as, openLaundry = false }: { data: Match
             {c.recipients.map((r) => (
               <ListRow key={r.licencie.id} title={`${r.licencie.firstName} ${r.licencie.lastName}`} leading={<Avatar firstName={r.licencie.firstName} lastName={r.licencie.lastName} photoUrl={r.licencie.photoUrl} />} trailing={<Badge tone={CONVOC[r.response]?.tone ?? "neutral"} label={CONVOC[r.response]?.label ?? r.response} />} />
             ))}
-            {c.counts.pending > 0 && !data.matchClosed ? <Button label="Relancer les en attente" variant="secondary" loading={remind.isPending} onPress={() => remind.mutate()} /> : null}
+            {c.counts.pending > 0 && !data.matchClosed ? (
+              <ReminderPanel bare status={c.reminders} pendingCount={c.counts.pending} closed={data.matchClosed} openLabel="Relancer les en attente" closedLabel="Match clos." pendingLabel={`${people(c.counts.pending)} en attente de réponse à la convocation`} onSubmit={submit} />
+            ) : null}
             {!data.matchClosed ? <Button label={c.hasUnsentChanges || c.matchChanges.length ? "Modifier et renvoyer" : "Modifier la convocation"} variant="ghost" onPress={() => router.push(`/c/${club.clubSlug}/matchs/${matchId}/convocation`)} /> : null}
           </>
         ) : !data.matchClosed ? (

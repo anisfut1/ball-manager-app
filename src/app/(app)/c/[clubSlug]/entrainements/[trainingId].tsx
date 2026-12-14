@@ -10,6 +10,7 @@ import { AppText, Avatar, Badge, Banner, Button, Card, CardSkeletons, ChoiceGrou
 import { spacing } from "@/design";
 import { GymAddressLink } from "@/features/directions/GymAddressLink";
 import { resolveVenueLinkLabel } from "@/features/directions/resolve-venue-link-label";
+import { ReminderPanel } from "@/features/reminders/ReminderPanel";
 import { ActionItem } from "@/features/home/ActionCards";
 import { actionKey } from "@/features/home/action-center-model";
 import { useActionCenter, useAnswer } from "@/features/home/useActionCenter";
@@ -101,6 +102,8 @@ function CoachTraining({ data, as }: { data: TrainingDetailDto; as: string }) {
   });
   const cancel = useMutation({ mutationFn: () => teamLifeApi.cancelTraining(club.clubSlug, as, t.id, reason.trim() || null), onSuccess: () => (refresh(), setCancelOpen(false)) });
   const restore = useMutation({ mutationFn: () => teamLifeApi.restoreTraining(club.clubSlug, as, t.id), onSuccess: refresh });
+  // Relance explicite (feuille) : jamais à l'ouverture de l'écran.
+  const remind = useMutation({ mutationFn: (message: string | null) => teamLifeApi.remindTraining(club.clubSlug, as, t.id, message), onSuccess: refresh });
   const error = attendance.error ?? update.error ?? cancel.error ?? restore.error;
   const c = t.counts;
 
@@ -128,6 +131,10 @@ function CoachTraining({ data, as }: { data: TrainingDetailDto; as: string }) {
             </>
           )}
         </View>
+      ) : null}
+
+      {t.canManage && t.status !== "cancelled" && !started && data.reminders ? (
+        <ReminderPanel status={data.reminders} pendingCount={c?.noResponse ?? 0} closed={false} openLabel="Relancer les sans réponse" pendingLabel={`${c?.noResponse ?? 0} sans réponse`} onSubmit={(message) => remind.mutateAsync(message)} />
       ) : null}
 
       <SectionHeader title={started ? "Présences (relevé du coach)" : "Réponses"} />

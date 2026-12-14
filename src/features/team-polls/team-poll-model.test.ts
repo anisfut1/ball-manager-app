@@ -1,5 +1,6 @@
 import type { TeamPollSummary } from "@/api/endpoints/teamPolls";
-import { CLOSE_PRESETS, closesAtFrom, deadlineLabel, DEFAULT_PRESET, initialDraft, pollsOfTeam, remindState, toCreateBody, validateDraft, type TeamPollDraft } from "./team-poll-model";
+import { remindState } from "@/features/reminders/reminder-model";
+import { CLOSE_PRESETS, closesAtFrom, deadlineLabel, DEFAULT_PRESET, initialDraft, pollsOfTeam, toCreateBody, validateDraft, type TeamPollDraft } from "./team-poll-model";
 
 const NOW = new Date("2026-12-14T10:00:00Z");
 const draft = (over: Partial<TeamPollDraft> = {}): TeamPollDraft => ({ ...initialDraft("t1"), question: "Quel jour ?", options: ["Samedi", "Dimanche"], ...over });

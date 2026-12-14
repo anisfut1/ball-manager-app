@@ -63,7 +63,7 @@ export function useTeamPollRecipients(pollId: string, status: TeamPollRecipientS
 }
 
 /** Relance : retour haptique, rechargement des résultats. Un sondage clos entre-temps recharge aussi. */
-export function useRemindTeamPoll(pollId: string, onDone: () => void) {
+export function useRemindTeamPoll(pollId: string) {
   const { club, people } = usePeople();
   const queryClient = useQueryClient();
   const reload = () => {
@@ -74,7 +74,6 @@ export function useRemindTeamPoll(pollId: string, onDone: () => void) {
     mutationFn: (body: TeamPollRemindBody) => teamPollsApi.remind(club.clubSlug, people, pollId, body),
     onSuccess: () => {
       buzz(Haptics.NotificationFeedbackType.Success);
-      onDone();
       reload();
     },
     onError: (error) => {
@@ -82,7 +81,7 @@ export function useRemindTeamPoll(pollId: string, onDone: () => void) {
       if (isPollClosed(error)) reload();
     },
   });
-  return { remind: mutation.mutate, pending: mutation.isPending, error: mutation.error ? humanMessage(mutation.error) : null, reset: mutation.reset };
+  return { remind: mutation.mutateAsync };
 }
 
 export function useCloseTeamPoll(pollId: string) {
