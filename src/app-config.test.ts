@@ -42,3 +42,9 @@ describe("app.config — iOS", () => {
     expect(config.ios?.config?.usesNonExemptEncryption).toBe(false);
   });
 });
+
+describe("app.config — version", () => {
+  it("vaut 1.0.10 (le numéro de build est géré par EAS)", () => {
+    expect(config.version).toBe("1.0.10");
+  });
+});
