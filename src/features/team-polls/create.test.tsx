@@ -1,8 +1,10 @@
+import { StyleSheet } from "react-native";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import NewTeamPollScreen from "@/app/(app)/c/[clubSlug]/equipes/[teamId]/sondages/nouveau";
 import { teamPollsApi, type TeamPollDto } from "@/api/endpoints/teamPolls";
 import { ApiError } from "@/api/errors";
+import { colors } from "@/design";
 import { renderWithClient } from "./test-utils";
 
 jest.mock("@expo/vector-icons", () => jest.requireActual("./test-utils").iconMock());
@@ -122,5 +124,50 @@ describe("création d'un sondage d'équipe", () => {
       await fireEvent.press(send());
     });
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/c/club-demo/equipes/t1/sondages/p9?sent=1&targeted=12&reachable=10"));
+  });
+
+  describe("erreurs en rouge", () => {
+    const colorOf = (el: { props: { style?: unknown } }) => (StyleSheet.flatten(el.props.style as object) as { color?: string } | undefined)?.color;
+
+    it("un choix en double : message sous les choix, couleur danger", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.changeText(screen.getByLabelText("Choix 2"), " samedi ");
+      const message = screen.getByText("Deux choix sont identiques.");
+      expect(colorOf(message)).toBe(colors.danger);
+      expect(send().props.accessibilityState.disabled).toBe(true);
+    });
+
+    it("question trop longue : sous le champ, en rouge", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.changeText(screen.getByLabelText("Question"), "a".repeat(201));
+      expect(colorOf(screen.getByText("La question fait 200 caractères au plus."))).toBe(colors.danger);
+    });
+
+    it("formulaire intact : les erreurs qui bloquent sont déjà listées en rouge sous le bouton", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      expect(colorOf(screen.getByText("Écris la question."))).toBe(colors.danger);
+      expect(colorOf(screen.getByText("Un choix est vide."))).toBe(colors.danger);
+    });
+
+    it("une erreur de champ n'est pas dupliquée dans la liste", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fireEvent.changeText(screen.getByLabelText("Question"), "a".repeat(201));
+      expect(screen.getAllByText("La question fait 200 caractères au plus.")).toHaveLength(1);
+    });
+
+    it("erreur du serveur : Banner danger juste au-dessus du bouton", async () => {
+      create.mockRejectedValue(new ApiError("conflict", "Aucun joignable dans ces équipes.", 409, "POLL_EMPTY_AUDIENCE"));
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.press(send());
+      // Banner « danger » : texte et fond rouges (tokens), rôle « alert ».
+      const message = await screen.findByText("Aucun joignable dans ces équipes.");
+      expect(colorOf(message)).toBe(colors.danger);
+      expect(JSON.stringify(screen.toJSON())).toContain('"accessibilityRole":"alert"');
+      const tree = JSON.stringify(screen.toJSON());
+      expect(tree.indexOf("Aucun joignable dans ces équipes.")).toBeLessThan(tree.indexOf("Envoyer le sondage"));
+    });
   });
 });

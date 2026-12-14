@@ -45,24 +45,34 @@ export function initialDraft(teamId: string): TeamPollDraft {
 
 const norm = (label: string) => label.trim().toLocaleLowerCase("fr");
 
-/** Erreurs (en français) selon le contrat ; liste vide = sondage envoyable. */
-export function validateDraft(draft: TeamPollDraft): string[] {
-  const errors: string[] = [];
+export type DraftField = "question" | "options" | "teams";
+export interface DraftIssue {
+  field: DraftField;
+  message: string;
+}
+
+/** Erreurs (en français) selon le contrat, chacune rattachée à son champ. */
+export function draftIssues(draft: TeamPollDraft): DraftIssue[] {
+  const issues: DraftIssue[] = [];
+  const add = (field: DraftField, message: string) => issues.push({ field, message });
   const question = draft.question.trim();
-  if (question.length < 1) errors.push("Écris la question.");
-  if (question.length > QUESTION_MAX) errors.push(`La question fait ${QUESTION_MAX} caractères au plus.`);
+  if (question.length < 1) add("question", "Écris la question.");
+  if (question.length > QUESTION_MAX) add("question", `La question fait ${QUESTION_MAX} caractères au plus.`);
   if (draft.answerType !== "text") {
     const labels = draft.options.map(norm);
-    if (draft.options.length < OPTIONS_MIN) errors.push(`Il faut au moins ${OPTIONS_MIN} choix.`);
-    if (draft.options.length > OPTIONS_LIMIT) errors.push(`${OPTIONS_LIMIT} choix au plus.`);
-    if (labels.some((l) => l.length === 0)) errors.push("Un choix est vide.");
-    if (draft.options.some((o) => o.trim().length > OPTION_MAX)) errors.push(`Un choix fait ${OPTION_MAX} caractères au plus.`);
-    if (new Set(labels.filter(Boolean)).size < labels.filter(Boolean).length) errors.push("Deux choix sont identiques.");
+    if (draft.options.length < OPTIONS_MIN) add("options", `Il faut au moins ${OPTIONS_MIN} choix.`);
+    if (draft.options.length > OPTIONS_LIMIT) add("options", `${OPTIONS_LIMIT} choix au plus.`);
+    if (labels.some((l) => l.length === 0)) add("options", "Un choix est vide.");
+    if (draft.options.some((o) => o.trim().length > OPTION_MAX)) add("options", `Un choix fait ${OPTION_MAX} caractères au plus.`);
+    if (new Set(labels.filter(Boolean)).size < labels.filter(Boolean).length) add("options", "Deux choix sont identiques.");
   }
-  if (draft.teamIds.length < 1) errors.push("Choisis au moins une équipe.");
-  if (draft.teamIds.length > TEAMS_LIMIT) errors.push(`${TEAMS_LIMIT} équipes au plus.`);
-  return errors;
+  if (draft.teamIds.length < 1) add("teams", "Choisis au moins une équipe.");
+  if (draft.teamIds.length > TEAMS_LIMIT) add("teams", `${TEAMS_LIMIT} équipes au plus.`);
+  return issues;
 }
+
+/** Messages seuls ; liste vide = sondage envoyable. */
+export const validateDraft = (draft: TeamPollDraft): string[] => draftIssues(draft).map((i) => i.message);
 
 /** Corps de l'envoi : pas d'`options` pour `text`, libellés nettoyés, `tokens` de toutes les personnes. */
 export function toCreateBody(draft: TeamPollDraft, people: readonly string[], now: Date): CreateTeamPollBody {
