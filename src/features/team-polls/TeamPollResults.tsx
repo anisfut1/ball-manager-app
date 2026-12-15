@@ -8,8 +8,11 @@ import { AppText, Badge, Banner, Button, Card, CardSkeletons, EmptyState, ErrorS
 import { colors, spacing, TOUCH_TARGET } from "@/design";
 import { useActiveClub } from "@/auth/SessionProvider";
 import { PollBars } from "@/features/polls/PollBars";
+import { pollHeading } from "@/features/polls/poll-model";
 import { relativeDayTime } from "@/lib/dates";
 import { deadlineLabel } from "./team-poll-model";
+import { canReopen } from "./reopen-model";
+import { ReopenSheet } from "./ReopenSheet";
 import { RemindBlock } from "./RemindBlock";
 import { useCloseTeamPoll, useDeleteTeamPoll, useTeamPollList, useTeamPollRecipients, useTeamPollResults } from "./useTeamPolls";
 
@@ -22,6 +25,7 @@ export function TeamPollResults({ teamId, pollId }: { teamId: string; pollId: st
   const results = useTeamPollResults(pollId);
   const list = useTeamPollList();
   const [menu, setMenu] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const close = useCloseTeamPoll(pollId);
   const remove = useDeleteTeamPoll(pollId, () => router.replace(teamHref(clubSlug, teamId)));
 
@@ -39,6 +43,7 @@ export function TeamPollResults({ teamId, pollId }: { teamId: string; pollId: st
   const data = results.data;
   const summary = list.data?.polls.find((p) => p.id === pollId);
   const { totals } = data;
+  const { heading, sub } = pollHeading({ title: data.title, question: summary?.question });
 
   // La feuille reste ouverte pendant l'alerte (une alerte présentée au moment où la feuille se ferme peut être perdue sur iOS) ;
   // elle ne se ferme qu'au geste de confirmation.
@@ -80,7 +85,12 @@ export function TeamPollResults({ teamId, pollId }: { teamId: string; pollId: st
       {params.sent === "1" ? <Banner tone="success" message={`Envoyé à ${Number(params.targeted ?? totals.targeted)} personnes (${Number(params.reachable ?? totals.reachable)} joignables)`} /> : null}
       <View style={styles.head}>
         <View style={styles.flex}>
-          <AppText variant="title">{summary?.question ?? "Sondage"}</AppText>
+          <AppText variant="title">{heading}</AppText>
+          {sub ? (
+            <AppText variant="body" tone="muted">
+              {sub}
+            </AppText>
+          ) : null}
           <View style={styles.badges}>
             <Badge tone={data.open ? "info" : "neutral"} label={data.open ? "Ouvert" : "Clos"} />
             <AppText variant="meta" tone="muted">
@@ -110,8 +120,19 @@ export function TeamPollResults({ teamId, pollId }: { teamId: string; pollId: st
 
       <Sheet visible={menu} title="Sondage" onClose={() => setMenu(false)}>
         {data.open ? <Button label="Clore le sondage" variant="secondary" onPress={confirmClose} /> : null}
+        {canReopen(data) ? (
+          <Button
+            label="Rouvrir le sondage"
+            variant="secondary"
+            onPress={() => {
+              setMenu(false);
+              setReopening(true);
+            }}
+          />
+        ) : null}
         <Button label="Supprimer le sondage" variant="danger" onPress={confirmDelete} />
       </Sheet>
+      {reopening ? <ReopenSheet pollId={pollId} closesAt={data.closesAt} visible onClose={() => setReopening(false)} /> : null}
     </View>
   );
 }

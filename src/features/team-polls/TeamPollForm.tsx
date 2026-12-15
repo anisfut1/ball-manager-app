@@ -6,7 +6,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppText, Banner, Button, SectionHeader, SegmentedControl, TextField } from "@/components/ui";
 import { colors, radius, spacing, TOUCH_TARGET } from "@/design";
 import { useActiveClub } from "@/auth/SessionProvider";
-import { CLOSE_PRESETS, draftIssues, initialDraft, OPTION_MAX, OPTIONS_LIMIT, OPTIONS_MIN, QUESTION_MAX, toCreateBody, type AnswerType, type DraftField, type TeamPollDraft } from "./team-poll-model";
+import { CloseDatePicker } from "@/features/polls/CloseDatePicker";
+import { draftIssues, initialDraft, OPTION_MAX, OPTIONS_LIMIT, OPTIONS_MIN, QUESTION_MAX, TITLE_MAX, toCreateBody, type AnswerType, type DraftField, type TeamPollDraft } from "./team-poll-model";
 import { teamPollsHref } from "./TeamPollsSection";
 import { useCreateTeamPoll } from "./useTeamPolls";
 
@@ -26,7 +27,7 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
   const [touched, setTouched] = useState<ReadonlySet<DraftField>>(new Set());
   const [submitted, setSubmitted] = useState(false);
   const touch = (field: DraftField) => setTouched((t) => new Set(t).add(field));
-  const issues = draftIssues(draft);
+  const issues = draftIssues(draft, new Date());
   const under = (field: DraftField) => (submitted || touched.has(field) ? issues.filter((i) => i.field === field).map((i) => i.message) : []);
   const submit = () => {
     if (issues.length > 0) {
@@ -34,7 +35,8 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
       return;
     }
-    create(toCreateBody(draft, people, new Date()));
+    const body = toCreateBody(draft, people, new Date());
+    if (body) create(body);
   };
   const patch = (p: Partial<TeamPollDraft>) => setDraft((d) => ({ ...d, ...p }));
   const setOption = (i: number, label: string) => (touch("options"), patch({ options: draft.options.map((o, j) => (j === i ? label : o)) }));
@@ -42,6 +44,16 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
 
   return (
     <View style={styles.form}>
+        <View style={styles.field}>
+          <TextField label="Titre" value={draft.title} onChangeText={(title) => (touch("title"), patch({ title }))} error={under("title")[0] ?? null} maxLength={TITLE_MAX + 1} editable={!pending} returnKeyType="next" />
+          <View style={styles.help}>
+            <AppText variant="meta" tone="muted" style={styles.flex}>
+              Court, visible sur la carte du sondage (ex. Tournoi de Noël).
+            </AppText>
+            <AppText variant="meta" tone={draft.title.trim().length > TITLE_MAX ? "danger" : "subtle"}>{`${draft.title.length}/${TITLE_MAX}`}</AppText>
+          </View>
+        </View>
+
         <View style={styles.field}>
           <TextField label="Question" value={draft.question} onChangeText={(question) => (touch("question"), patch({ question }))} error={under("question")[0] ?? null} maxLength={QUESTION_MAX + 1} multiline editable={!pending} style={styles.multiline} textAlignVertical="top" />
           <AppText variant="meta" tone={draft.question.trim().length > QUESTION_MAX ? "danger" : "subtle"} style={styles.counter}>{`${draft.question.length}/${QUESTION_MAX}`}</AppText>
@@ -102,7 +114,7 @@ export function TeamPollForm({ teamId, teams }: { teamId: string; teams: readonl
           <AppText variant="meta" tone="muted" style={styles.label}>
             Clôture dans
           </AppText>
-          <SegmentedControl value={draft.preset} onChange={(preset) => patch({ preset })} options={CLOSE_PRESETS.map((p) => ({ value: p.value, label: p.label }))} />
+          <CloseDatePicker value={draft.close} onChange={(close) => (touch("closesAt"), patch({ close }))} error={under("closesAt")[0] ?? null} disabled={pending} />
         </View>
 
         <View style={styles.switchRow}>
@@ -145,6 +157,7 @@ const styles = StyleSheet.create({
   field: { gap: spacing.sm },
   label: { fontWeight: "600" },
   multiline: { minHeight: 96 },
+  help: { flexDirection: "row", gap: spacing.sm },
   counter: { textAlign: "right" },
   optionRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
   remove: { minHeight: TOUCH_TARGET, justifyContent: "center" },

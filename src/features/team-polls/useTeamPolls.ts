@@ -97,6 +97,22 @@ export function useCloseTeamPoll(pollId: string) {
   return { close: mutation.mutate, pending: mutation.isPending, error: mutation.error ? humanMessage(mutation.error) : null };
 }
 
+/** Réouverture : retour haptique, rechargement des résultats et de la liste ; l'erreur reste affichée dans la feuille. */
+export function useReopenTeamPoll(pollId: string, onReopened: () => void) {
+  const { club, people } = usePeople();
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (closesAt?: string) => teamPollsApi.reopen(club.clubSlug, people, pollId, closesAt),
+    onSuccess: () => {
+      buzz(Haptics.NotificationFeedbackType.Success);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.teamPolls(club.clubSlug) });
+      onReopened();
+    },
+    onError: () => buzz(Haptics.NotificationFeedbackType.Error),
+  });
+  return { reopen: mutation.mutate, pending: mutation.isPending, error: mutation.error ? humanMessage(mutation.error) : null, reset: mutation.reset };
+}
+
 export function useDeleteTeamPoll(pollId: string, onDeleted: () => void) {
   const { club, people } = usePeople();
   const queryClient = useQueryClient();

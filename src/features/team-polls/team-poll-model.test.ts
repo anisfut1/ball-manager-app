@@ -3,7 +3,7 @@ import { remindState } from "@/features/reminders/reminder-model";
 import { CLOSE_PRESETS, closesAtFrom, deadlineLabel, DEFAULT_PRESET, initialDraft, pollsOfTeam, toCreateBody, validateDraft, type TeamPollDraft } from "./team-poll-model";
 
 const NOW = new Date("2026-12-14T10:00:00Z");
-const draft = (over: Partial<TeamPollDraft> = {}): TeamPollDraft => ({ ...initialDraft("t1"), question: "Quel jour ?", options: ["Samedi", "Dimanche"], ...over });
+const draft = (over: Partial<TeamPollDraft> = {}): TeamPollDraft => ({ ...initialDraft("t1"), title: "Tournoi de Noël", question: "Quel jour ?", options: ["Samedi", "Dimanche"], ...over });
 
 describe("échéance rapide", () => {
   it.each([
@@ -45,9 +45,36 @@ describe("validateDraft", () => {
   it("plus de 20 équipes", () => expect(validateDraft(draft({ teamIds: Array.from({ length: 21 }, (_, i) => `t${i}`) }))).toEqual(["20 équipes au plus."]));
 });
 
+describe("titre", () => {
+  it("vide ou d'espaces : « Donne un titre au sondage. »", () => {
+    expect(validateDraft(draft({ title: "" }))).toEqual(["Donne un titre au sondage."]);
+    expect(validateDraft(draft({ title: "   " }))).toEqual(["Donne un titre au sondage."]);
+  });
+  it("80 caractères passent, 81 non", () => {
+    expect(validateDraft(draft({ title: "a".repeat(80) }))).toEqual([]);
+    expect(validateDraft(draft({ title: "a".repeat(81) }))).toEqual(["Le titre fait 80 caractères au plus."]);
+  });
+  it("sentinelle : sans titre valide, aucun corps (donc aucun envoi)", () => {
+    expect(toCreateBody(draft({ title: "  " }), ["lina"], NOW)).toBeNull();
+  });
+});
+
+describe("date de fin du brouillon", () => {
+  it("autre date dans le futur : envoyée telle quelle", () => {
+    const body = toCreateBody(draft({ close: { choice: "custom", customAt: "2026-12-22T18:00:00.000Z" } }), ["lina"], NOW);
+    expect(body).toMatchObject({ closesAt: "2026-12-22T18:00:00.000Z" });
+  });
+  it("autre date passée ou absente : refusée", () => {
+    expect(validateDraft(draft({ close: { choice: "custom", customAt: "2026-12-14T09:00:00.000Z" } }), NOW)).toEqual(["Choisis une date dans le futur."]);
+    expect(validateDraft(draft({ close: { choice: "custom", customAt: null } }), NOW)).toEqual(["Choisis une date de fin."]);
+    expect(toCreateBody(draft({ close: { choice: "custom", customAt: "2026-12-14T09:00:00.000Z" } }), ["lina"], NOW)).toBeNull();
+  });
+});
+
 describe("toCreateBody", () => {
   it("choix unique : libellés nettoyés, tokens de toutes les personnes, visibilité staff", () => {
-    expect(toCreateBody(draft({ question: "  Quel jour ?  ", options: [" Samedi ", "Dimanche  "] }), ["lina", "adam"], NOW)).toEqual({
+    expect(toCreateBody(draft({ title: "  Tournoi de Noël  ", question: "  Quel jour ?  ", options: [" Samedi ", "Dimanche  "] }), ["lina", "adam"], NOW)).toEqual({
+      title: "Tournoi de Noël",
       question: "Quel jour ?",
       answerType: "single",
       options: ["Samedi", "Dimanche"],
@@ -63,13 +90,13 @@ describe("toCreateBody", () => {
     expect(body).not.toHaveProperty("options");
   });
   it("interrupteurs : résultats visibles et relance éteinte", () => {
-    const body = toCreateBody(draft({ playersSeeResults: true, autoRemind: false, preset: "1w" }), ["lina"], NOW);
+    const body = toCreateBody(draft({ playersSeeResults: true, autoRemind: false, close: { choice: "1w", customAt: null } }), ["lina"], NOW);
     expect(body).toMatchObject({ resultsVisibility: "respondents", autoRemind: false, closesAt: "2026-12-21T10:00:00.000Z" });
   });
 });
 
 const poll = (id: string, teamIds: string[], over: Partial<TeamPollSummary> = {}): TeamPollSummary => ({
-  id, question: id, answerType: "single", status: "sent", open: true, closesAt: "2026-12-20T18:00:00Z", closedAt: null, sentAt: "2026-12-10T10:00:00Z",
+  id, title: null, question: id, answerType: "single", status: "sent", open: true, closesAt: "2026-12-20T18:00:00Z", closedAt: null, sentAt: "2026-12-10T10:00:00Z",
   teams: teamIds.map((t) => ({ id: t, name: t })), targeted: 10, reachable: 9, answered: 4, noResponse: 5, ...over,
 });
 

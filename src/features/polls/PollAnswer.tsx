@@ -7,7 +7,7 @@ import { colors, radius, spacing, TOUCH_TARGET } from "@/design";
 import { useClubAccent } from "@/design/ClubTheme";
 import { useActiveClub } from "@/auth/SessionProvider";
 import { PollBars } from "./PollBars";
-import { buildRespondBody, defaultPersonId, draftOf, isValidDraft, pollDeadline, pollEyebrow, TEXT_MAX, toggleOption, type Draft } from "./poll-model";
+import { buildRespondBody, defaultPersonId, draftOf, isValidDraft, pollDeadline, pollEyebrow, pollHeading, TEXT_MAX, toggleOption, type Draft } from "./poll-model";
 import { useRespondPoll } from "./usePoll";
 
 /** Réponse à un sondage : une personne à la fois, jamais d'autres personnes que celles de l'appareil. */
@@ -16,6 +16,7 @@ export function PollAnswer({ detail }: { detail: PollPublicDetailDto }) {
   const { poll, people } = detail;
   const [selected, setSelected] = useState<string | null>(() => defaultPersonId(people));
   const person = people.find((p) => p.licencieId === selected) ?? people[0];
+  const { heading, sub } = pollHeading(poll);
 
   return (
     <>
@@ -23,7 +24,8 @@ export function PollAnswer({ detail }: { detail: PollPublicDetailDto }) {
         <AppText variant="eyebrow" color={useClubAccent().text}>
           {pollEyebrow(poll)}
         </AppText>
-        <AppText variant="title">{poll.question}</AppText>
+        <AppText variant="title">{heading}</AppText>
+        {sub ? <AppText variant="body" tone="muted">{sub}</AppText> : null}
         {poll.details ? <AppText variant="body">{poll.details}</AppText> : null}
         {detail.open ? (
           <AppText variant="callout" tone="muted">

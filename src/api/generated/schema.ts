@@ -16573,6 +16573,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Envoie un brouillon. Brouillon sans titre : 400 POLL_TITLE_REQUIRED (« Donne un titre au sondage avant de l'envoyer. »). */
         post: {
             parameters: {
                 query?: never;
@@ -16671,6 +16672,95 @@ export interface paths {
             requestBody?: never;
             responses: {
                 /** @description Sondage clos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PollDto"];
+                    };
+                };
+                /** @description Requête invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Non authentifié */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Réservé à club_admin et correspondant_club (POLL_MANAGER_REQUIRED) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Introuvable */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflit métier */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clubs/{clubId}/polls/{pollId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Rouvre aux réponses un sondage clos (à la main) ou échu (envoyé, date de fin passée), du club ou d'équipe. Destinataires, réponses, effectifs figés et historique des relances ne changent pas. `closesAt` (futur) est facultatif : absent, la date actuelle est gardée si elle est encore dans le futur, sinon 400 POLL_CLOSES_AT_REQUIRED. Les joignables sans réponse reçoivent une notification `POLL_REOPENED` (jamais la question ni le titre), qui n'est pas une relance. Brouillon : 409 POLL_NOT_SENT ; déjà ouvert (ou réouverture simultanée perdue) : 409 POLL_ALREADY_OPEN ; sondage d'équipe : 409 TOO_MANY_OPEN_TEAM_POLLS au-delà de 5 sondages ouverts par équipe. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID ou slug du club */
+                    clubId: string;
+                    pollId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PollReopenDto"];
+                };
+            };
+            responses: {
+                /** @description Sondage rouvert (`open: true`) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -17776,6 +17866,95 @@ export interface paths {
                     };
                 };
                 /** @description Déjà clos (POLL_ALREADY_CLOSED) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/clubs/{clubSlug}/team-polls/{pollId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Rouvre aux réponses un sondage d'équipe clos ou échu que l'appelant gère (toutes ses équipes). Mêmes règles que l'admin : `closesAt` facultatif (POLL_CLOSES_AT_REQUIRED si la date actuelle est passée), POLL_NOT_SENT, POLL_ALREADY_OPEN, TOO_MANY_OPEN_TEAM_POLLS (5 ouverts par équipe). Un sondage du club ou d'équipes non gérées : 404 POLL_NOT_FOUND. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Slug du club (flux public sans compte) */
+                    clubSlug: string;
+                    pollId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TeamPollReopenDto"];
+                };
+            };
+            responses: {
+                /** @description Sondage rouvert (`open: true`) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PollDto"];
+                    };
+                };
+                /** @description Requête invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Non authentifié */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Accès refusé */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Sondage introuvable, d'un autre club, du club entier ou d'équipes que l'appelant ne gère pas toutes (POLL_NOT_FOUND, même réponse dans tous les cas) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description POLL_ALREADY_OPEN, TOO_MANY_OPEN_TEAM_POLLS */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -19706,6 +19885,7 @@ export interface components {
             id: string;
             /** @enum {string} */
             scope: "club" | "team";
+            title: string | null;
             question: string;
             details: string | null;
             answerType: components["schemas"]["PollAnswerType"];
@@ -19971,6 +20151,7 @@ export interface components {
             id: string;
             /** @enum {string} */
             scope: "club" | "team";
+            title: string | null;
             question: string;
             details: string | null;
             answerType: components["schemas"]["PollAnswerType"];
@@ -20012,6 +20193,7 @@ export interface components {
             name: string;
         };
         CreatePollDto: {
+            title: string;
             question: string;
             details?: string | null;
             answerType: components["schemas"]["PollAnswerType"];
@@ -20036,6 +20218,7 @@ export interface components {
             audience: components["schemas"]["PollAudienceDto"];
         };
         UpdatePollDto: {
+            title?: string;
             question?: string;
             details?: string | null;
             answerType?: components["schemas"]["PollAnswerType"];
@@ -20045,6 +20228,13 @@ export interface components {
             audience?: components["schemas"]["PollAudienceDto"];
             resultsVisibility?: components["schemas"]["PollResultsVisibility"];
             autoRemind?: boolean;
+        };
+        PollReopenDto: {
+            /**
+             * Format: date-time
+             * @description Nouvelle fin (ISO 8601, dans le futur). Absent : la date actuelle est gardée si elle est dans le futur, sinon 400 POLL_CLOSES_AT_REQUIRED.
+             */
+            closesAt?: string;
         };
         PollRemindResultDto: {
             reminded: number;
@@ -20060,6 +20250,7 @@ export interface components {
         PollResultsDto: {
             /** Format: uuid */
             pollId: string;
+            title: string | null;
             answerType: components["schemas"]["PollAnswerType"];
             status: components["schemas"]["PollStatus"];
             open: boolean;
@@ -20151,6 +20342,7 @@ export interface components {
             textAnswer?: string;
         };
         CreateTeamPollDto: {
+            title: string;
             question: string;
             details?: string | null;
             answerType: components["schemas"]["PollAnswerType"];
@@ -20169,6 +20361,7 @@ export interface components {
         TeamPollSummaryDto: {
             /** Format: uuid */
             id: string;
+            title: string | null;
             question: string;
             answerType: components["schemas"]["PollAnswerType"];
             status: components["schemas"]["PollStatus"];
@@ -20205,6 +20398,14 @@ export interface components {
             /** @description Restreint aux licenciés donnés ; un identifiant non éligible est ignoré. */
             licencieIds?: string[];
             message?: string | null;
+            tokens: string[];
+        };
+        TeamPollReopenDto: {
+            /**
+             * Format: date-time
+             * @description Nouvelle fin (ISO 8601, dans le futur). Absent : la date actuelle est gardée si elle est dans le futur, sinon 400 POLL_CLOSES_AT_REQUIRED.
+             */
+            closesAt?: string;
             tokens: string[];
         };
     };

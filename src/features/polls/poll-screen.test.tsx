@@ -31,7 +31,7 @@ const adam = (currentResponse: Person["currentResponse"] = null): Person => ({ l
 
 function make(over: Partial<PollPublicDetailDto> = {}, poll: Partial<Poll> = {}): PollPublicDetailDto {
   return {
-    poll: { id: "p1", scope: "club", question: "Quand pour le tournoi ?", details: "Choisis ton créneau.", answerType: "single", options: OPTIONS, closesAt: "2099-12-20T18:00:00Z", teamName: null, ...poll },
+    poll: { id: "p1", scope: "club", title: null, question: "Quand pour le tournoi ?", details: "Choisis ton créneau.", answerType: "single", options: OPTIONS, closesAt: "2099-12-20T18:00:00Z", teamName: null, ...poll },
     people: [lina()],
     open: true,
     results: null,
@@ -56,6 +56,19 @@ const send = () => screen.queryByRole("button", { name: /^Envoyer pour|^Modifier
 beforeEach(() => {
   detail.mockReset();
   respond.mockReset();
+});
+
+describe("écran de réponse : titre", () => {
+  it("titre en tête, puis la question", async () => {
+    detail.mockResolvedValue(make({}, { title: "Tournoi de Noël" }));
+    await render(<QueryClientProvider client={newClient()}><PollScreen /></QueryClientProvider>);
+    expect(await screen.findByText("Tournoi de Noël")).toBeTruthy();
+    expect(screen.getByText("Quand pour le tournoi ?")).toBeTruthy();
+  });
+  it("sans titre : la question seule, une fois", async () => {
+    await open(make());
+    expect(screen.getAllByText("Quand pour le tournoi ?")).toHaveLength(1);
+  });
 });
 
 describe("écran de réponse : un seul choix", () => {

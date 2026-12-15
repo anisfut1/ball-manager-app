@@ -61,3 +61,14 @@ export function buildRespondBody(detail: PollPublicDetailDto, licencieId: string
 }
 
 export const percent = (count: number, answered: number): number => (answered > 0 ? Math.round((count / answered) * 100) : 0);
+
+/**
+ * Titre puis question en texte secondaire. Sans titre (anciens sondages), la
+ * question seule ; jamais de doublon si le titre répète la question.
+ */
+export function pollHeading(poll: { title?: string | null; question?: string | null }): { heading: string; sub: string | null } {
+  const title = poll.title?.trim() || null;
+  const question = poll.question?.trim() || null;
+  if (!title) return { heading: question ?? "Sondage", sub: null };
+  return { heading: title, sub: question && question !== title ? question : null };
+}

@@ -53,7 +53,7 @@ describe("sondage du club", () => {
   const poll = (people: ClubPollAction["people"], closesAt = "2026-10-20T10:00:00Z"): ClubPollAction => ({
     type: "CLUB_POLL",
     open: true,
-    poll: { id: "p1", scope: "club", question: "Tournoi ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt, teamName: null },
+    poll: { id: "p1", scope: "club", title: null, question: "Tournoi ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt, teamName: null },
     people,
   });
 
@@ -66,6 +66,13 @@ describe("sondage du club", () => {
   });
   it("tout le monde a répondu : plus en attente", () => {
     expect(isPending(poll([person("Lina", true), person("Adam", true)]), NOW)).toBe(false);
+  });
+  it("sondage rouvert (open: true, nouvelle date future) sans réponse : de nouveau en attente", () => {
+    const closed = { ...poll([person("Lina", false)], "2026-10-15T09:00:00Z"), open: false };
+    expect(isPending(closed, NOW)).toBe(false);
+    const reopened = { ...poll([person("Lina", false)], "2026-10-22T09:00:00Z"), open: true };
+    expect(isPending(reopened, NOW)).toBe(true);
+    expect(isPending({ ...reopened, people: [person("Lina", true)] }, NOW)).toBe(false);
   });
   it("sondage clos : plus en attente, même sans réponse", () => {
     expect(isPending(poll([person("Lina", false)], "2026-10-15T09:00:00Z"), NOW)).toBe(false);
