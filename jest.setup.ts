@@ -17,3 +17,11 @@ jest.mock("expo-secure-store", () => {
     deleteItemAsync: jest.fn(async (key: string) => void data.delete(key)),
   };
 });
+
+// Sélecteur de date natif simulé : le composant iOS se pilote via ses props (`onValueChange`), l'API Android via `open`.
+jest.mock("@react-native-community/datetimepicker", () => {
+  const { createElement } = jest.requireActual("react");
+  const { View } = jest.requireActual("react-native");
+  const DateTimePicker = jest.fn((props: { testID?: string }) => createElement(View, { testID: props.testID ?? "date-time-picker" }));
+  return { __esModule: true, default: DateTimePicker, DateTimePickerAndroid: { open: jest.fn(), dismiss: jest.fn() } };
+});
