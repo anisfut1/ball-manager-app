@@ -13,7 +13,7 @@ import { formatTime, relativeDay, relativeDayTime } from "@/lib/dates";
 import { AVAILABILITY_CHOICES, CONVOCATION_CHOICES, matchTitle, TRAINING_CHOICES } from "@/features/team-life/labels";
 import { isPending, isPollClosed, personLabel, pollPeopleLabel } from "./action-center-model";
 import type { OptimisticAnswer } from "./action-center-model";
-import { pollDeadline, pollEyebrow, pollVisibleUntil } from "@/features/polls/poll-model";
+import { pollDeadline, pollEyebrow, pollHeading, pollVisibleUntil } from "@/features/polls/poll-model";
 
 type Answer = (a: OptimisticAnswer) => void;
 
@@ -72,11 +72,17 @@ export function ActionItem({ action, answer, disabled }: { action: ActionCenterA
     }
     case "CLUB_POLL": {
       const poll = action.poll;
+      const { heading, sub } = pollHeading(poll);
       const closed = isPollClosed(action);
       // Clos : lecture seule, rien à faire — ni liseré, ni « attend ta réponse ».
       const reminded = !closed && action.people.some((p) => p.reminded && p.currentResponse === null);
       return (
-        <ActionCard eyebrow={pollEyebrow(poll)} title={poll.question} titleLines={2} pressArea="card" pending={isPending(action)} onPress={() => router.push(`/c/${club.clubSlug}/sondages/${poll.id}`)}>
+        <ActionCard eyebrow={pollEyebrow(poll)} title={heading} titleLines={2} pressArea="card" pending={isPending(action)} onPress={() => router.push(`/c/${club.clubSlug}/sondages/${poll.id}`)}>
+          {sub ? (
+            <AppText variant="callout" tone="muted" numberOfLines={2}>
+              {sub}
+            </AppText>
+          ) : null}
           {action.people.length > 1 ? <Line icon="people-outline" text={`Pour ${pollPeopleLabel(action.people)}`} /> : null}
           {closed ? <Badge label="Clos" /> : null}
           <Line icon="time-outline" text={closed ? pollVisibleUntil(poll.closesAt, tz) : pollDeadline(poll.closesAt, tz)} />

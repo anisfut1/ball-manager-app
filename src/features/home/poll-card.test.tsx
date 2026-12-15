@@ -17,7 +17,7 @@ const lina: Person = { licencieId: "lina", firstName: "Lina", currentResponse: n
 const adam: Person = { licencieId: "adam", firstName: "Adam", currentResponse: response, reminded: false };
 
 function action(poll: Partial<ClubPollAction["poll"]>, people: Person[], open = true): ClubPollAction {
-  return { type: "CLUB_POLL", open, poll: { id: "p1", scope: "club", question: "Qui vient au tournoi de Noël ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt: "2099-12-20T18:00:00Z", teamName: null, ...poll }, people };
+  return { type: "CLUB_POLL", open, poll: { id: "p1", scope: "club", title: null, question: "Qui vient au tournoi de Noël ?", details: null, answerType: "single", options: [{ id: "a", label: "Oui" }], closesAt: "2099-12-20T18:00:00Z", teamName: null, ...poll }, people };
 }
 const renderCard = (a: ClubPollAction) => render(<ActionItem action={a} answer={jest.fn()} disabled={false} />);
 
@@ -90,6 +90,26 @@ describe("carte de sondage sur l'accueil", () => {
       expect(screen.queryByRole("radio")).toBeNull();
       expect(screen.queryByRole("checkbox")).toBeNull();
       expect(screen.getAllByRole("button")).toHaveLength(1);
+    });
+  });
+
+  describe("titre", () => {
+    it("titre en tête, puis la question en texte secondaire (2 lignes au plus)", async () => {
+      await renderCard(action({ title: "Tournoi de Noël" }, [lina]));
+      expect(screen.getByText("Tournoi de Noël")).toBeTruthy();
+      expect(screen.getByText("Qui vient au tournoi de Noël ?").props.numberOfLines).toBe(2);
+    });
+    it("sans titre : la question seule, pas répétée", async () => {
+      await renderCard(action({ title: null }, [lina]));
+      expect(screen.getAllByText("Qui vient au tournoi de Noël ?")).toHaveLength(1);
+    });
+    it("toute la carte reste cliquable, titre et question compris", async () => {
+      await renderCard(action({ title: "Tournoi de Noël" }, [lina]));
+      const card = screen.getAllByRole("button");
+      expect(card).toHaveLength(1);
+      for (const text of ["Tournoi de Noël", "Qui vient au tournoi de Noël ?"]) expect(within(card[0]!).getByText(text)).toBeTruthy();
+      fireEvent.press(card[0]!);
+      expect(router.push).toHaveBeenCalledWith("/c/club-demo/sondages/p1");
     });
   });
 

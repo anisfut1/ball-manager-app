@@ -90,6 +90,15 @@ describe("liste complète", () => {
     expect(router.push).toHaveBeenCalledWith("/c/club-demo/equipes/t1/sondages/nouveau");
   });
 
+  it("ligne de liste : titre, puis question ; sans titre, la question seule", async () => {
+    mockCanManage = true;
+    list.mockResolvedValue({ polls: [summary("a", { title: "Tournoi de Noël" }), summary("b")] });
+    await renderWithClient(<TeamPollsScreen />);
+    expect(await screen.findByText("Tournoi de Noël")).toBeTruthy();
+    expect(screen.getByText("Question a")).toBeTruthy();
+    expect(screen.getAllByText("Question b")).toHaveLength(1);
+  });
+
   it("tous les sondages de l'équipe, au-delà de 3", async () => {
     mockCanManage = true;
     list.mockResolvedValue({ polls: ["a", "b", "c", "d"].map((i) => summary(i)) });
