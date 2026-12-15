@@ -44,6 +44,10 @@ export const teamPollsApi = {
   close: (clubSlug: string, people: readonly string[], pollId: string) =>
     call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-polls/{pollId}/close", { params: path(clubSlug, pollId), headers: auth(clubSlug), body: { tokens: asTokens(people) } })),
 
+  /** Rouvre un sondage clos ou échu. Sans `closesAt`, le back garde la date d'origine si elle est encore dans le futur. */
+  reopen: (clubSlug: string, people: readonly string[], pollId: string, closesAt?: string) =>
+    call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-polls/{pollId}/reopen", { params: path(clubSlug, pollId), headers: auth(clubSlug), body: { tokens: asTokens(people), ...(closesAt ? { closesAt } : {}) } })),
+
   remove: (clubSlug: string, people: readonly string[], pollId: string) =>
     call(clubSlug, () => api().POST("/v1/public/clubs/{clubSlug}/team-polls/{pollId}/delete", { params: path(clubSlug, pollId), headers: auth(clubSlug), body: { tokens: asTokens(people) } })),
 };

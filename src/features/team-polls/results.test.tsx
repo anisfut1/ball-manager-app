@@ -20,7 +20,7 @@ jest.mock("@/features/team/useTeamOverview", () => ({
 }));
 jest.mock("@/api/endpoints/polls", () => ({ pollsApi: { respond: jest.fn(), detail: jest.fn() } }));
 jest.mock("@/api/endpoints/teamPolls", () => ({
-  teamPollsApi: { list: jest.fn(), results: jest.fn(), recipients: jest.fn(), remind: jest.fn(), close: jest.fn(), remove: jest.fn(), create: jest.fn() },
+  teamPollsApi: { list: jest.fn(), results: jest.fn(), recipients: jest.fn(), remind: jest.fn(), close: jest.fn(), remove: jest.fn(), create: jest.fn(), reopen: jest.fn() },
   teamPollTokens: (ids: string[]) => ids.map((i) => `as:${i}`),
 }));
 
@@ -29,6 +29,7 @@ const PEOPLE = ["coach", "parent"];
 
 const results = (over: Partial<TeamPollResultsDto> = {}, reminders: Partial<TeamPollResultsDto["reminders"]> = {}): TeamPollResultsDto => ({
   pollId: "p1",
+  title: null,
   answerType: "single",
   status: "sent",
   open: true,
@@ -302,6 +303,96 @@ describe("clore et supprimer", () => {
     await choose(lastAlert()[2][1]);
     await waitFor(() => expect(api.remove).toHaveBeenCalledWith("club-demo", PEOPLE, "p1"));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/c/club-demo/equipes/t1"));
+  });
+});
+
+describe("titre dans l'en-tête", () => {
+  it("avec titre : le titre du résultat, puis la question de la liste", async () => {
+    await open(results({ title: "Tournoi de Noël" }));
+    expect(await screen.findByText("Tournoi de Noël")).toBeTruthy();
+    expect(screen.getByText("Quel jour pour le tournoi ?")).toBeTruthy();
+  });
+  it("sans titre : la question seule, sans doublon", async () => {
+    await open();
+    await screen.findByText("Quel jour pour le tournoi ?");
+    expect(screen.getAllByText("Quel jour pour le tournoi ?")).toHaveLength(1);
+  });
+});
+
+describe("rouvrir", () => {
+  const sheetTitle = () => screen.queryByText("Rouvrir ce sondage ?");
+  const reopenButton = () => screen.getByRole("button", { name: "Rouvrir" });
+  async function openSheet(r = results({ open: false, status: "closed" })) {
+    await open(r);
+    await menu();
+    await fireEvent.press(await screen.findByRole("button", { name: "Rouvrir le sondage" }));
+    await screen.findByText("Rouvrir ce sondage ?");
+  }
+
+  it("visible si le sondage est clos ou échu, absente s'il est ouvert (« Clore » reste là)", async () => {
+    await open(results({ open: false, status: "sent", closesAt: "2020-01-01T10:00:00Z" }));
+    await menu();
+    expect(await screen.findByRole("button", { name: "Rouvrir le sondage" })).toBeTruthy();
+  });
+  it("ouvert : pas de « Rouvrir le sondage »", async () => {
+    await open();
+    await menu();
+    expect(await screen.findByRole("button", { name: "Clore le sondage" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Rouvrir le sondage" })).toBeNull();
+  });
+
+  it("date d'origine future : « Garder » coché par défaut, texte de la feuille, l'appel part sans closesAt, puis rechargement et fermeture", async () => {
+    api.reopen.mockResolvedValue({} as never);
+    await openSheet();
+    expect(screen.getByText("Les joueurs pourront de nouveau répondre. Les réponses reçues sont conservées. Ceux qui n'ont pas répondu seront prévenus.")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^Garder la date de fin \(/ }).props.accessibilityState.checked).toBe(true);
+    expect(screen.getByRole("radio", { name: "Choisir une nouvelle date" }).props.accessibilityState.checked).toBe(false);
+    expect(screen.queryByRole("button", { name: "Autre date…" })).toBeNull();
+    await fireEvent.press(reopenButton());
+    await waitFor(() => expect(api.reopen).toHaveBeenCalledWith("club-demo", PEOPLE, "p1", undefined));
+    await waitFor(() => expect(api.results).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(sheetTitle()).toBeNull());
+  });
+
+  it("« Choisir une nouvelle date » : le calendrier apparaît, bouton désactivé tant qu'aucune date n'est choisie, puis closesAt envoyé", async () => {
+    api.reopen.mockResolvedValue({} as never);
+    await openSheet();
+    await fireEvent.press(screen.getByRole("radio", { name: "Choisir une nouvelle date" }));
+    expect(reopenButton().props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(screen.getByRole("tab", { name: "1 semaine" }));
+    expect(reopenButton().props.accessibilityState.disabled).toBeFalsy();
+    await fireEvent.press(reopenButton());
+    await waitFor(() => expect(api.reopen).toHaveBeenCalledWith("club-demo", PEOPLE, "p1", expect.stringMatching(/^20\d\d-\d\d-\d\dT/)));
+  });
+
+  it("date d'origine passée : pas de « Garder », choix obligatoire, bouton désactivé tant qu'il n'y en a pas", async () => {
+    api.reopen.mockResolvedValue({} as never);
+    await openSheet(results({ open: false, status: "sent", closesAt: "2020-01-01T10:00:00Z" }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByRole("tab", { name: "3 jours" })).toBeTruthy();
+    expect(reopenButton().props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(reopenButton());
+    expect(api.reopen).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("tab", { name: "3 jours" }));
+    await fireEvent.press(reopenButton());
+    await waitFor(() => expect(api.reopen).toHaveBeenCalledTimes(1));
+    expect(api.reopen.mock.calls[0]![3]).toEqual(expect.any(String));
+  });
+
+  it("TOO_MANY_OPEN_TEAM_POLLS : bandeau rouge dans la feuille, qui reste ouverte, sans rechargement", async () => {
+    api.reopen.mockRejectedValue(new ApiError("conflict", "Cette équipe a déjà 5 sondages ouverts.", 409, "TOO_MANY_OPEN_TEAM_POLLS"));
+    await openSheet();
+    await fireEvent.press(reopenButton());
+    expect(await screen.findByText("Cette équipe a déjà 5 sondages ouverts.")).toBeTruthy();
+    expect(sheetTitle()).toBeTruthy();
+    expect(api.results).toHaveBeenCalledTimes(1);
+  });
+
+  it("sentinelle (a) : ouvrir puis fermer la feuille n'appelle jamais `reopen`", async () => {
+    await openSheet();
+    await fireEvent.press(screen.getByRole("button", { name: "Fermer" }));
+    await waitFor(() => expect(sheetTitle()).toBeNull());
+    expect(api.reopen).not.toHaveBeenCalled();
   });
 });
 
