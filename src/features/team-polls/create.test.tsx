@@ -36,6 +36,7 @@ afterEach(() => jest.useRealTimers());
 
 const send = () => screen.getByRole("button", { name: "Envoyer le sondage" });
 async function fill() {
+  await fireEvent.changeText(screen.getByLabelText("Titre"), "  Tournoi de Noël  ");
   await fireEvent.changeText(screen.getByLabelText("Question"), "  Quel jour pour le tournoi ?  ");
   await fireEvent.changeText(screen.getByLabelText("Choix 1"), "Samedi");
   await fireEvent.changeText(screen.getByLabelText("Choix 2"), "Dimanche");
@@ -69,6 +70,7 @@ describe("création d'un sondage d'équipe", () => {
     await fireEvent.press(send());
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(create).toHaveBeenCalledWith("club-demo", {
+      title: "Tournoi de Noël",
       question: "Quel jour pour le tournoi ?",
       answerType: "single",
       options: ["Samedi", "Dimanche"],
@@ -83,6 +85,7 @@ describe("création d'un sondage d'équipe", () => {
   it("types, durée, équipes et interrupteurs se retrouvent dans le corps ; texte libre sans choix", async () => {
     create.mockResolvedValue(created);
     await renderWithClient(<NewTeamPollScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Titre"), "Idées");
     await fireEvent.changeText(screen.getByLabelText("Question"), "Des idées ?");
     await fireEvent.press(screen.getByRole("tab", { name: "Texte libre" }));
     expect(screen.queryByLabelText("Choix 1")).toBeNull();
@@ -123,6 +126,40 @@ describe("création d'un sondage d'équipe", () => {
       await fireEvent.press(send());
     });
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/c/club-demo/equipes/t1/sondages/p9?sent=1&targeted=12&reachable=10"));
+  });
+
+  describe("titre obligatoire", () => {
+    it("sans titre : l'erreur s'affiche à l'appui sur « Envoyer » et rien n'est envoyé", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      await fireEvent.changeText(screen.getByLabelText("Question"), "Quel jour ?");
+      await fireEvent.changeText(screen.getByLabelText("Choix 1"), "Samedi");
+      await fireEvent.changeText(screen.getByLabelText("Choix 2"), "Dimanche");
+      expect(screen.queryByText("Donne un titre au sondage.")).toBeNull();
+      await fireEvent.press(send());
+      expect(screen.getByText("Donne un titre au sondage.")).toBeTruthy();
+      expect(screen.getByText("Corrige les champs en rouge avant d'envoyer.")).toBeTruthy();
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("81 caractères : erreur, rien n'est envoyé ; aide et compteur visibles", async () => {
+      await renderWithClient(<NewTeamPollScreen />);
+      expect(screen.getByText("Court, visible sur la carte du sondage (ex. Tournoi de Noël).")).toBeTruthy();
+      expect(screen.getByText("0/80")).toBeTruthy();
+      await fill();
+      await fireEvent.changeText(screen.getByLabelText("Titre"), "a".repeat(81));
+      expect(screen.getByText("Le titre fait 80 caractères au plus.")).toBeTruthy();
+      await fireEvent.press(send());
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("titre valide : `create` reçoit le titre sans espaces autour", async () => {
+      create.mockResolvedValue(created);
+      await renderWithClient(<NewTeamPollScreen />);
+      await fill();
+      await fireEvent.press(send());
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      expect(create.mock.calls[0]![1].title).toBe("Tournoi de Noël");
+    });
   });
 
   describe("erreurs en rouge", () => {

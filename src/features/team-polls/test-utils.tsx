@@ -11,6 +11,7 @@ export async function renderWithClient(ui: ReactElement) {
 
 export const summary = (id: string, over: Partial<TeamPollSummary> = {}): TeamPollSummary => ({
   id,
+  title: null,
   question: `Question ${id}`,
   answerType: "single",
   status: "sent",
